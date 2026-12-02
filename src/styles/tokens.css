@@ -1,0 +1,60 @@
+/* ==========================================================================
+   tokens.css
+   Modernized Bulan Civic Palette, Role Portal Tokens, Elevation & Typography
+   ========================================================================== */
+
+:root {
+  /* Primary Civic Palette */
+  --bulan-blue: #0A40A4;
+  --bulan-blue-hover: #083488;
+  --bulan-blue-dark: #072255;
+  --bulan-blue-soft: #EEF4FF;
+  --bulan-yellow: #FACC15;
+  --bulan-green: #15803D;
+  --bulan-green-hover: #166534;
+  --bulan-green-soft: #ECFDF3;
+  --bulan-gold: #D6AD45;
+  --bulan-gold-soft: #FEFCE8;
+  --bulan-white: #FFFFFF;
+  --bulan-neutral: #F4F6FA;
+  --surface-subtle: #F8FAFC;
+
+  /* Role Portal Sidebar Tokens */
+  --portal-sidebar-bg: #0A2558;
+  --portal-sidebar-border: #071A3E;
+  --portal-kicker-color: #FDE047;
+
+  /* Semantic Status Colors (WCAG AA Accessible) */
+  --status-pending-bg: #FEF9C3;
+  --status-pending-border: #EAB308;
+  --status-pending-text: #854D0E;
+
+  --status-approved-bg: #ECFDF3;
+  --status-approved-border: #16A34A;
+  --status-approved-text: #166534;
+
+  --status-rejected-bg: #FEF2F2;
+  --status-rejected-border: #DC2626;
+  --status-rejected-text: #991B1B;
+
+  /* Neutral Surfaces & Typography */
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --border-hairline: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  /* Fonts */
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'Public Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Spacing, Radii & Elevation */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --shadow-btn-hover: 0 4px 12px rgba(10, 64, 164, 0.18);
+  --transition-fast: 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}

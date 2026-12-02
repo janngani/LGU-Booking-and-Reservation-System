@@ -1,34 +1,43 @@
 /**
- * reservationForm.js
- * PAGE 4: RESERVATION FORM
- * Handles school event reservation submission with field-level & summary validation:
- * - Required fields (individual inline errors for every empty required field)
- * - No past dates
- * - One-week (7-day) advance filing requirement
- * - End time strictly later than Start time
- * - Positive integer attendee count
- * - Overlapping time-slot conflict detection against PENDING & APPROVED reservations
+ * reservationFormWidget.js
+ * Reusable reservation request submission form with 7-day advance filing,
+ * field-level validation, same-day slot preview, and conflict detection.
+ * Used by Student and Coordinator reservation pages with role-tailored routing.
  */
 
 import {
   BULAN_SCHOOLS,
   EQUIPMENT_OPTIONS,
   RESERVATION_STATUS,
-  addDaysToDateStr,
+} from '../config/constants.js';
+import {
   createReservation,
-  diffDaysBetween,
-  escapeHtml,
   findConflictingReservations,
+  getReservations,
+} from '../services/reservationService.js';
+import {
+  addDaysToDateStr,
+  diffDaysBetween,
   formatDisplayDate,
   formatTime12h,
-  getReservations,
   getTodayDateStr,
   timeToMinutes,
-} from './storage.js';
+} from '../utils/date.js';
+import { escapeHtml } from '../utils/dom.js';
 
-export function renderReservationFormPage(
+export function mountReservationFormWidget(
   container,
-  { currentUser, prefilledDate = null, navigate, showToast }
+  {
+    currentUser,
+    prefilledDate = null,
+    navigate,
+    showToast,
+    pageTitle = 'Submit Reservation',
+    pageSubtitle = 'File at least 7 calendar days prior to your event.',
+    calendarRoute = 'student-calendar',
+    listRoute = 'student-reservations',
+    listButtonLabel = 'My Reservations',
+  }
 ) {
   const todayStr = getTodayDateStr();
   const minEligibleDate = addDaysToDateStr(todayStr, 7);
@@ -46,7 +55,7 @@ export function renderReservationFormPage(
     if (!previewEl) return;
 
     if (!dateStr) {
-      previewEl.innerHTML = `<p style="font-size:13px; color:var(--text-muted);">Select a reservation date to inspect existing time slots on that day.</p>`;
+      previewEl.innerHTML = `<p style="font-size:13px; color:var(--text-muted);">Select a date to view existing slots.</p>`;
       return;
     }
 
@@ -59,8 +68,8 @@ export function renderReservationFormPage(
     if (activeForDate.length === 0) {
       previewEl.innerHTML = `
         <div class="alert alert--success" style="margin-bottom:0;">
-          <div class="alert-title">No Conflicts on ${escapeHtml(formatDisplayDate(dateStr))}</div>
-          <div>This date currently has no pending or approved bookings.</div>
+          <div class="alert-title">Open Schedule · ${escapeHtml(formatDisplayDate(dateStr))}</div>
+          <div>No pending or approved bookings on this date.</div>
         </div>
       `;
       return;
@@ -68,8 +77,8 @@ export function renderReservationFormPage(
 
     previewEl.innerHTML = `
       <div class="alert alert--info" style="margin-bottom:0;">
-        <div class="alert-title">Existing Time Slots on ${escapeHtml(formatDisplayDate(dateStr))}</div>
-        <div style="margin-bottom:8px;">You may still request a non-overlapping time window on this same day:</div>
+        <div class="alert-title">Booked / Pending Slots on ${escapeHtml(formatDisplayDate(dateStr))}</div>
+        <div style="margin-bottom:6px;">Choose a non-overlapping time window:</div>
         <ul style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:4px;">
           ${activeForDate
             .map(
@@ -97,18 +106,17 @@ export function renderReservationFormPage(
         <div class="section-stack">
           <div class="page-header">
             <div>
-              <h1 class="page-title">Reservation Request Submitted</h1>
-              <p class="page-subtitle">Your request has been saved with PENDING status and is awaiting LGU Hall Manager review.</p>
+              <h1 class="page-title">Request Submitted</h1>
+              <p class="page-subtitle">Saved as PENDING for LGU review.</p>
             </div>
           </div>
 
           <div class="card">
             <div class="alert alert--success">
-              <div class="alert-title">Request Recorded Successfully</div>
+              <div class="alert-title">Recorded · <span class="mono-code">${escapeHtml(submittedReservation.id)}</span></div>
               <div>
-                Reservation <strong class="mono-code">${escapeHtml(submittedReservation.id)}</strong> has been submitted for
-                <strong>${escapeHtml(formatDisplayDate(submittedReservation.reservationDate))}</strong>
-                (${formatTime12h(submittedReservation.startTime)} – ${formatTime12h(submittedReservation.endTime)}).
+                <strong>${escapeHtml(formatDisplayDate(submittedReservation.reservationDate))}</strong> ·
+                ${formatTime12h(submittedReservation.startTime)} – ${formatTime12h(submittedReservation.endTime)}
               </div>
             </div>
 
@@ -119,40 +127,40 @@ export function renderReservationFormPage(
               <div class="detail-label">Status</div>
               <div class="detail-value"><span class="status-badge status-badge--pending">PENDING</span></div>
 
-              <div class="detail-label">School Name</div>
+              <div class="detail-label">School</div>
               <div class="detail-value">${escapeHtml(submittedReservation.schoolName)}</div>
 
-              <div class="detail-label">Contact Person</div>
+              <div class="detail-label">Contact</div>
               <div class="detail-value">${escapeHtml(submittedReservation.contactPerson)} (${escapeHtml(submittedReservation.contactNumber)})</div>
 
-              <div class="detail-label">Event Purpose</div>
+              <div class="detail-label">Event</div>
               <div class="detail-value">${escapeHtml(submittedReservation.eventPurpose)}</div>
 
-              <div class="detail-label">Estimated Attendees</div>
+              <div class="detail-label">Attendees</div>
               <div class="detail-value tabular-nums">${Number(submittedReservation.estimatedAttendees)}</div>
 
-              <div class="detail-label">Equipment Needed</div>
+              <div class="detail-label">Equipment</div>
               <div class="detail-value">${escapeHtml(submittedReservation.equipmentNeeded.join(', '))}</div>
             </div>
 
             <div class="alert alert--warning" style="margin-bottom:20px;">
-              <div class="alert-title">Reminder: Off-System Requirements</div>
+              <div class="alert-title">Off-System Reminder</div>
               <div>
-                Submitting this online request does not confirm your booking. Your request must be reviewed and approved by the LGU Admin, and your school must still submit an official request letter and settle any applicable fees directly with the Municipality of Bulan office.
+                Deliver your Principal-signed request letter and settle applicable fees at the LGU Office upon approval.
               </div>
             </div>
 
             <div class="hero-cta-row">
-              <button type="button" id="res-success-my" class="btn btn-primary">View My Reservations</button>
-              <button type="button" id="res-success-cal" class="btn btn-secondary">Back to Availability Calendar</button>
-              <button type="button" id="res-success-another" class="btn btn-outline">Submit Another Request</button>
+              <button type="button" id="res-success-my" class="btn btn-primary">${escapeHtml(listButtonLabel)}</button>
+              <button type="button" id="res-success-cal" class="btn btn-outline">Calendar</button>
+              <button type="button" id="res-success-another" class="btn btn-outline">New Request</button>
             </div>
           </div>
         </div>
       `;
 
-      container.querySelector('#res-success-my')?.addEventListener('click', () => navigate('my-reservations'));
-      container.querySelector('#res-success-cal')?.addEventListener('click', () => navigate('calendar'));
+      container.querySelector('#res-success-my')?.addEventListener('click', () => navigate(listRoute));
+      container.querySelector('#res-success-cal')?.addEventListener('click', () => navigate(calendarRoute));
       container.querySelector('#res-success-another')?.addEventListener('click', () => {
         submittedReservation = null;
         formError = '';
@@ -169,10 +177,8 @@ export function renderReservationFormPage(
       <div class="section-stack">
         <div class="page-header">
           <div>
-            <h1 class="page-title">Submit Hall Reservation Request</h1>
-            <p class="page-subtitle">
-              Complete all required fields below to request a schedule at the Bulan Community Multi-Purpose Hall. Requests must be filed at least one week (7 days) before the event date.
-            </p>
+            <h1 class="page-title">${escapeHtml(pageTitle)}</h1>
+            <p class="page-subtitle">${escapeHtml(pageSubtitle)}</p>
           </div>
         </div>
 
@@ -215,7 +221,7 @@ export function renderReservationFormPage(
           <form id="reservation-request-form" novalidate>
             <div class="form-grid">
               <div class="form-field">
-                <label class="form-label" for="res-school">1. School Name <span class="required-mark">*</span></label>
+                <label class="form-label" for="res-school">School Name <span class="required-mark">*</span></label>
                 <input
                   type="text"
                   id="res-school"
@@ -231,7 +237,7 @@ export function renderReservationFormPage(
               </div>
 
               <div class="form-field">
-                <label class="form-label" for="res-contact-person">2. Contact Person <span class="required-mark">*</span></label>
+                <label class="form-label" for="res-contact-person">Contact Person <span class="required-mark">*</span></label>
                 <input
                   type="text"
                   id="res-contact-person"
@@ -245,7 +251,7 @@ export function renderReservationFormPage(
               </div>
 
               <div class="form-field">
-                <label class="form-label" for="res-contact-number">3. Contact Number <span class="required-mark">*</span></label>
+                <label class="form-label" for="res-contact-number">Contact Number <span class="required-mark">*</span></label>
                 <input
                   type="tel"
                   id="res-contact-number"
@@ -253,14 +259,14 @@ export function renderReservationFormPage(
                   class="form-control ${fieldErrors.contactNumber ? 'is-invalid' : ''}"
                   aria-invalid="${Boolean(fieldErrors.contactNumber)}"
                   value="${escapeHtml(currentUser.contactNumber || '')}"
-                  placeholder="09XX-XXX-XXXX"
+                  placeholder="09XXXXXXXXX"
                   required
                 />
                 ${renderFieldError('contactNumber')}
               </div>
 
               <div class="form-field">
-                <label class="form-label" for="res-date">4. Reservation Date <span class="required-mark">*</span></label>
+                <label class="form-label" for="res-date">Event Date <span class="required-mark">*</span></label>
                 <input
                   type="date"
                   id="res-date"
@@ -271,12 +277,12 @@ export function renderReservationFormPage(
                   value="${escapeHtml(initialDate)}"
                   required
                 />
-                <span class="field-hint">One-week advance filing rule: earliest eligible date is ${escapeHtml(formatDisplayDate(minEligibleDate))}.</span>
+                <span class="field-hint">Earliest eligible date: ${escapeHtml(formatDisplayDate(minEligibleDate))}</span>
                 ${renderFieldError('reservationDate')}
               </div>
 
               <div class="form-field">
-                <label class="form-label" for="res-start-time">5. Start Time <span class="required-mark">*</span></label>
+                <label class="form-label" for="res-start-time">Start Time <span class="required-mark">*</span></label>
                 <input
                   type="time"
                   id="res-start-time"
@@ -290,7 +296,7 @@ export function renderReservationFormPage(
               </div>
 
               <div class="form-field">
-                <label class="form-label" for="res-end-time">6. End Time <span class="required-mark">*</span></label>
+                <label class="form-label" for="res-end-time">End Time <span class="required-mark">*</span></label>
                 <input
                   type="time"
                   id="res-end-time"
@@ -300,28 +306,27 @@ export function renderReservationFormPage(
                   value="12:00"
                   required
                 />
-                <span class="field-hint">End time must be later than start time.</span>
                 ${renderFieldError('endTime')}
               </div>
 
               <div class="form-field form-field--full" id="reserve-date-preview"></div>
 
               <div class="form-field form-field--full">
-                <label class="form-label" for="res-purpose">7. Purpose of Reservation / Event <span class="required-mark">*</span></label>
+                <label class="form-label" for="res-purpose">Event Purpose <span class="required-mark">*</span></label>
                 <input
                   type="text"
                   id="res-purpose"
                   name="eventPurpose"
                   class="form-control ${fieldErrors.eventPurpose ? 'is-invalid' : ''}"
                   aria-invalid="${Boolean(fieldErrors.eventPurpose)}"
-                  placeholder="e.g., Recognition Day, Student Leadership Seminar, Inter-School Science Fair"
+                  placeholder="e.g., Recognition Day, Student Seminar, Science Fair"
                   required
                 />
                 ${renderFieldError('eventPurpose')}
               </div>
 
               <div class="form-field">
-                <label class="form-label" for="res-attendees">8. Estimated Number of Attendees <span class="required-mark">*</span></label>
+                <label class="form-label" for="res-attendees">Estimated Attendees <span class="required-mark">*</span></label>
                 <input
                   type="number"
                   id="res-attendees"
@@ -333,23 +338,22 @@ export function renderReservationFormPage(
                   placeholder="e.g., 150"
                   required
                 />
-                <span class="field-hint">Must be a positive whole number.</span>
                 ${renderFieldError('estimatedAttendees')}
               </div>
 
               <div class="form-field">
-                <label class="form-label" for="res-other-equipment">Other Equipment (Optional / Specify)</label>
+                <label class="form-label" for="res-other-equipment">Other Equipment (Optional)</label>
                 <input
                   type="text"
                   id="res-other-equipment"
                   name="otherEquipment"
                   class="form-control"
-                  placeholder="e.g., Projector screen, extra extension cords"
+                  placeholder="e.g., Projector screen, extension cords"
                 />
               </div>
 
               <div class="form-field form-field--full">
-                <span class="form-label">9. Equipment Needed <span class="required-mark">*</span></span>
+                <span class="form-label">Equipment Needed <span class="required-mark">*</span></span>
                 <div class="checkbox-grid ${fieldErrors.equipmentNeeded ? 'is-invalid' : ''}" role="group" aria-label="Equipment Needed">
                   ${EQUIPMENT_OPTIONS.map(
                     (eq, i) => `
@@ -360,19 +364,18 @@ export function renderReservationFormPage(
                   `
                   ).join('')}
                 </div>
-                <span class="field-hint">Select at least one equipment item above or specify other equipment.</span>
                 ${renderFieldError('equipmentNeeded')}
               </div>
             </div>
 
             <div style="margin-top:24px; padding-top:18px; border-top:1px solid var(--border-hairline); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-              <span style="font-size:13px; color:var(--text-secondary);">
-                Submitted requests enter <strong>PENDING</strong> status until approved by the LGU Hall Manager.
+              <span style="font-size:13px; color:var(--text-muted);">
+                Requests start as <strong>PENDING</strong> until approved.
               </span>
               <div style="display:flex; gap:10px;">
-                <button type="button" id="res-btn-cancel" class="btn btn-outline">Check Calendar</button>
+                <button type="button" id="res-btn-cancel" class="btn btn-outline">Calendar</button>
                 <button type="submit" class="btn btn-primary" ${isSubmitting ? 'disabled' : ''}>
-                  ${isSubmitting ? 'Submitting to Firestore...' : 'Submit Reservation Request'}
+                  ${isSubmitting ? 'Submitting...' : 'Submit Request'}
                 </button>
               </div>
             </div>
@@ -388,7 +391,7 @@ export function renderReservationFormPage(
       renderSchedulePreview(dateInput.value);
     });
 
-    container.querySelector('#res-btn-cancel')?.addEventListener('click', () => navigate('calendar'));
+    container.querySelector('#res-btn-cancel')?.addEventListener('click', () => navigate(calendarRoute));
 
     const form = container.querySelector('#reservation-request-form');
     form?.addEventListener('submit', async (e) => {
@@ -423,9 +426,9 @@ export function renderReservationFormPage(
         eventPurpose,
         attendeesRaw,
         otherEq,
-        checkedEquipment: Array.from(container.querySelectorAll('input[name="equipment"]:checked')).map(
-          (cb) => cb.value
-        ),
+        checkedEquipment: Array.from(
+          container.querySelectorAll('input[name="equipment"]:checked')
+        ).map((cb) => cb.value),
       };
 
       const restoreSnapshot = () => {
@@ -444,18 +447,23 @@ export function renderReservationFormPage(
         renderSchedulePreview(snapshot.reservationDate);
       };
 
-      // Validate each field independently so single-field or all-empty tests show exact field errors
       const nextErrors = {};
 
-      if (!schoolName || schoolName.length < 2) nextErrors.schoolName = 'School Name is required (min 2 chars).';
-      if (!contactPerson || contactPerson.length < 2) nextErrors.contactPerson = 'Contact Person is required.';
+      if (!schoolName || schoolName.length < 2) {
+        nextErrors.schoolName = 'School Name is required (min 2 chars).';
+      }
+      if (!contactPerson || contactPerson.length < 2) {
+        nextErrors.contactPerson = 'Contact Person is required.';
+      }
       const cleanedContact = contactNumber.replace(/[^0-9-]/g, '');
       if (!contactNumber) {
         nextErrors.contactNumber = 'Contact Number is required.';
       } else if (!/^[0-9-]{11,15}$/.test(cleanedContact)) {
         nextErrors.contactNumber = 'Contact Number must be 11 digits (e.g., 09171234567).';
       }
-      if (!eventPurpose || eventPurpose.length < 3) nextErrors.eventPurpose = 'Purpose of Reservation / Event is required (min 3 chars).';
+      if (!eventPurpose || eventPurpose.length < 3) {
+        nextErrors.eventPurpose = 'Purpose of Reservation / Event is required (min 3 chars).';
+      }
 
       if (!reservationDate) {
         nextErrors.reservationDate = 'Reservation Date is required.';
@@ -484,7 +492,8 @@ export function renderReservationFormPage(
       }
 
       if (checkedEquipment.length === 0) {
-        nextErrors.equipmentNeeded = 'Select at least one equipment item or specify Other Equipment.';
+        nextErrors.equipmentNeeded =
+          'Select at least one equipment item or specify Other Equipment.';
       }
 
       if (Object.keys(nextErrors).length > 0) {
@@ -496,7 +505,6 @@ export function renderReservationFormPage(
         return;
       }
 
-      // Conflict detection against PENDING and APPROVED reservations
       const conflicts = findConflictingReservations(reservationDate, startTime, endTime, {
         statuses: [RESERVATION_STATUS.PENDING, RESERVATION_STATUS.APPROVED],
       });
@@ -549,7 +557,7 @@ export function renderReservationFormPage(
         formError = '';
         fieldErrors = {};
         conflictList = [];
-        showToast(`Reservation ${result.reservation.id} saved to Firestore as PENDING.`, 'success');
+        showToast(`Reservation ${result.reservation.id} submitted as PENDING.`, 'success');
         render();
       } catch (err) {
         isSubmitting = false;

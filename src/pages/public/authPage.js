@@ -1,17 +1,12 @@
 /**
- * auth.js
- * PAGE 1: LOGIN / REGISTRATION (Firebase Auth + Firestore User Profiles)
- * Handles Google Sign-In (signInWithPopup), Email/Password login & registration,
- * post-sign-in school profile onboarding, 11-digit contact number validation,
- * password eye visibility toggles, and password combination & security progress indicator.
+ * authPage.js
+ * Public Sign In, Registration, Password Recovery, Email Verification,
+ * and Post-Sign-In Profile Onboarding page.
  */
 
+import { BULAN_SCHOOLS, USER_ROLES } from '../../config/constants.js';
 import {
-  BULAN_SCHOOLS,
-  SEAL_IMAGE_PATH,
-  USER_ROLES,
   completeLocalPasswordReset,
-  escapeHtml,
   getFirebaseAuthUser,
   isBootstrappedAdminEmail,
   isPendingEmailVerification,
@@ -23,9 +18,15 @@ import {
   registerWithEmailPassword,
   requestPasswordReset,
   resendVerificationEmail,
-  resetDemoData,
   saveUserProfile,
-} from './storage.js';
+} from '../../services/authService.js';
+import { escapeHtml } from '../../utils/dom.js';
+import {
+  evaluatePasswordStrength,
+  isValidEmail,
+  isValidPhone11,
+  normalizePhoneDigits11,
+} from '../../utils/validation.js';
 
 const EYE_OPEN_SVG = `
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -50,39 +51,6 @@ const GOOGLE_ICON_SVG = `
     <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
   </svg>
 `;
-
-function evaluatePasswordStrength(password) {
-  const rules = {
-    len8: password.length >= 8,
-    upper: /[A-Z]/.test(password),
-    lower: /[a-z]/.test(password),
-    number: /[0-9]/.test(password),
-    special: /[^A-Za-z0-9]/.test(password),
-  };
-
-  const metCount = Object.values(rules).filter(Boolean).length;
-  const percent = password.length === 0 ? 0 : Math.round((metCount / 5) * 100);
-
-  let tier = 'weak';
-  let label = 'Enter password';
-  if (password.length > 0) {
-    if (metCount <= 2) {
-      tier = 'weak';
-      label = 'Weak';
-    } else if (metCount === 3) {
-      tier = 'fair';
-      label = 'Fair';
-    } else if (metCount === 4) {
-      tier = 'good';
-      label = 'Good';
-    } else {
-      tier = 'strong';
-      label = 'Strong';
-    }
-  }
-
-  return { rules, metCount, percent, tier, label, isComplete: metCount === 5 };
-}
 
 export function renderAuthPage(container, { onLoginSuccess, navigate, showToast }) {
   let activeTab = 'login';
@@ -164,30 +132,30 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       return `
         <div class="section-stack" style="gap:18px;">
           <div>
-            <h2 style="font-size:22px; margin-bottom:6px;">Verify Your Email Address</h2>
+            <h2 style="font-size:21px; margin-bottom:6px;">Verify Your Email</h2>
             <p style="font-size:14px; color:var(--text-secondary);">
-              A verification link was sent to <strong>${escapeHtml(fbUser.email || '')}</strong>. Open the link in your inbox, then click Continue below.
+              Open the verification link sent to <strong>${escapeHtml(fbUser.email || '')}</strong>, then continue.
             </p>
           </div>
           ${
             errorMessage
-              ? `<div class="alert alert--error" role="alert"><div class="alert-title">Verification Pending</div><div>${escapeHtml(errorMessage)}</div></div>`
+              ? `<div class="alert alert--error" role="alert"><div class="alert-title">Verification Required</div><div>${escapeHtml(errorMessage)}</div></div>`
               : ''
           }
           ${
             successMessage
-              ? `<div class="alert alert--success" role="status"><div class="alert-title">Sent</div><div>${escapeHtml(successMessage)}</div></div>`
+              ? `<div class="alert alert--success" role="status"><div class="alert-title">Email Sent</div><div>${escapeHtml(successMessage)}</div></div>`
               : ''
           }
           <div style="display:flex; flex-direction:column; gap:10px;">
             <button type="button" id="btn-check-verified" class="btn btn-primary" ${isBusy ? 'disabled' : ''}>
-              ${isBusy ? 'Checking Status...' : "I've Verified My Email — Continue"}
+              ${isBusy ? 'Checking...' : 'Continue'}
             </button>
             <button type="button" id="btn-resend-verify" class="btn btn-outline" ${isBusy ? 'disabled' : ''}>
-              Resend Verification Email
+              Resend Email
             </button>
             <button type="button" id="btn-auth-signout" class="btn btn-outline">
-              Sign Out &amp; Switch Account
+              Switch Account
             </button>
           </div>
         </div>
@@ -202,14 +170,14 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
 
       return `
         <form id="complete-profile-form" novalidate>
-          <h2 style="font-size:22px; margin-bottom:6px;">Complete Your Portal Profile</h2>
+          <h2 style="font-size:21px; margin-bottom:6px;">Complete Profile</h2>
           <p style="font-size:14px; color:var(--text-secondary); margin-bottom:18px;">
-            Signed in as <strong>${escapeHtml(fbUser.email || '')}</strong>. Confirm your school details and 11-digit contact number to save your profile in Cloud Firestore.
+            Signed in as <strong>${escapeHtml(fbUser.email || '')}</strong>. Confirm your details to continue.
           </p>
 
           ${
             errorMessage
-              ? `<div class="alert alert--error" role="alert"><div class="alert-title">Profile Validation Error</div><div>${escapeHtml(errorMessage)}</div></div>`
+              ? `<div class="alert alert--error" role="alert"><div class="alert-title">Check Highlighted Fields</div><div>${escapeHtml(errorMessage)}</div></div>`
               : ''
           }
 
@@ -239,26 +207,26 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                 placeholder="09XXXXXXXXX"
                 required
               />
-              <span class="field-hint tabular-nums" id="prof-contact-counter">0 / 11 digits (digits only)</span>
+              <span class="field-hint tabular-nums" id="prof-contact-counter">0 / 11 digits</span>
               ${renderFieldError('contactNumber')}
             </div>
 
             <div class="form-field">
-              <label class="form-label" for="prof-school">School / Office Name <span class="required-mark">*</span></label>
+              <label class="form-label" for="prof-school">School / Office <span class="required-mark">*</span></label>
               <select id="prof-school" class="form-control ${fieldErrors.schoolName ? 'is-invalid' : ''}" required>
                 ${
                   isAdminEmail
                     ? `<option value="Municipality of Bulan LGU" selected>Municipality of Bulan LGU</option>`
-                    : `<option value="">Select public school in Bulan</option>`
+                    : `<option value="">Select public school</option>`
                 }
                 ${schoolOptions}
-                <option value="__other__">Other Public School / Office (Specify below)</option>
+                <option value="__other__">Other School / Office</option>
               </select>
               ${renderFieldError('schoolName')}
             </div>
 
             <div class="form-field">
-              <label class="form-label" for="prof-role">User Role <span class="required-mark">*</span></label>
+              <label class="form-label" for="prof-role">Role <span class="required-mark">*</span></label>
               <select id="prof-role" class="form-control" required>
                 ${
                   isAdminEmail
@@ -271,22 +239,22 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
             </div>
 
             <div class="form-field form-field--full hidden" id="prof-custom-school-wrap">
-              <label class="form-label" for="prof-custom-school">Specify School / Office Name <span class="required-mark">*</span></label>
+              <label class="form-label" for="prof-custom-school">Specify School / Office <span class="required-mark">*</span></label>
               <input
                 type="text"
                 id="prof-custom-school"
                 class="form-control ${fieldErrors.customSchool ? 'is-invalid' : ''}"
-                placeholder="Enter complete school or office name"
+                placeholder="Enter school or office name"
               />
               ${renderFieldError('customSchool')}
             </div>
 
             <div class="form-field form-field--full" style="display:flex; flex-direction:column; gap:10px;">
               <button type="submit" class="btn btn-primary" style="width:100%;" ${isBusy ? 'disabled' : ''}>
-                ${isBusy ? 'Saving Profile...' : 'Save Profile & Enter Portal'}
+                ${isBusy ? 'Saving...' : 'Save & Enter Portal'}
               </button>
               <button type="button" id="btn-auth-signout" class="btn btn-outline" style="width:100%;" ${isBusy ? 'disabled' : ''}>
-                Use a Different Account
+                Switch Account
               </button>
             </div>
           </div>
@@ -307,7 +275,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
           class="segmented-tab ${activeTab === 'login' ? 'is-active' : ''}"
           id="tab-login"
         >
-          Log In
+          Sign In
         </button>
         <button
           type="button"
@@ -316,18 +284,18 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
           class="segmented-tab ${activeTab === 'register' ? 'is-active' : ''}"
           id="tab-register"
         >
-          Register Account
+          Create Account
         </button>
       </div>
 
       ${
         errorMessage
-          ? `<div class="alert alert--error" role="alert"><div class="alert-title">Authentication Notice</div><div>${escapeHtml(errorMessage)}</div></div>`
+          ? `<div class="alert alert--error" role="alert"><div class="alert-title">Sign-In Notice</div><div>${escapeHtml(errorMessage)}</div></div>`
           : ''
       }
       ${
         successMessage
-          ? `<div class="alert alert--success" role="status"><div class="alert-title">Success</div><div>${escapeHtml(successMessage)}</div></div>`
+          ? `<div class="alert alert--success" role="status"><div class="alert-title">Updated</div><div>${escapeHtml(successMessage)}</div></div>`
           : ''
       }
 
@@ -340,13 +308,13 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
           ${isBusy ? 'disabled' : ''}
         >
           ${GOOGLE_ICON_SVG}
-          <span>${isBusy ? 'Connecting to Google...' : 'Continue with Google (Firebase Auth)'}</span>
+          <span>${isBusy ? 'Connecting...' : 'Continue with Google'}</span>
         </button>
       </div>
 
       <div style="display:flex; align-items:center; gap:12px; margin-bottom:18px; color:var(--text-muted); font-size:12px; font-weight:600;">
         <span style="flex:1; height:1px; background:var(--border-hairline);"></span>
-        <span>OR USE EMAIL &amp; PASSWORD</span>
+        <span>OR WITH EMAIL</span>
         <span style="flex:1; height:1px; background:var(--border-hairline);"></span>
       </div>
 
@@ -354,11 +322,6 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
         activeTab === 'login'
           ? `
         <form id="login-form" novalidate>
-          <h2 style="font-size:20px; margin-bottom:6px;">Sign In with Email</h2>
-          <p style="font-size:14px; color:var(--text-secondary); margin-bottom:16px;">
-            Enter your registered school or LGU email address and password.
-          </p>
-
           <div class="section-stack" style="gap:16px;">
             <div class="form-field">
               <label class="form-label" for="login-email">Email Address <span class="required-mark">*</span></label>
@@ -379,7 +342,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
               <div class="form-label-row">
                 <label class="form-label" for="login-password">Password <span class="required-mark">*</span></label>
                 <button type="button" id="btn-forgot-password" class="auth-link-btn">
-                  Forgot Password?
+                  Forgot password?
                 </button>
               </div>
               <div class="password-input-wrap">
@@ -389,7 +352,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                   name="password"
                   class="form-control ${fieldErrors.loginPassword ? 'is-invalid' : ''}"
                   aria-invalid="${Boolean(fieldErrors.loginPassword)}"
-                  placeholder="Enter your password"
+                  placeholder="Enter password"
                   autocomplete="current-password"
                   required
                 />
@@ -407,7 +370,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
             </div>
 
             <button type="submit" class="btn btn-primary" style="width:100%;" ${isBusy ? 'disabled' : ''}>
-              ${isBusy ? 'Signing In...' : 'Log In'}
+              ${isBusy ? 'Signing In...' : 'Sign In'}
             </button>
           </div>
         </form>
@@ -416,28 +379,28 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
           ? `
         <div class="section-stack" style="gap:16px;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
-            <h2 style="font-size:20px; margin:0;">Forgot Password</h2>
+            <h2 style="font-size:19px; margin:0;">Reset Password</h2>
             <button type="button" id="btn-back-to-login" class="auth-link-btn">
-              &larr; Back to Log In
+              &larr; Back to Sign In
             </button>
           </div>
 
           ${
             forgotState.step === 'request'
               ? `
-            <p style="font-size:14px; color:var(--text-secondary);">
-              Enter your Google / Gmail or registered school email address. Firebase will send a password reset code/link to your Google inbox (or provide a Demo Mode verification code for local accounts).
+            <p style="font-size:13.5px; color:var(--text-secondary);">
+              Enter your registered email address to receive password reset instructions.
             </p>
             <form id="forgot-request-form" novalidate>
               <div class="section-stack" style="gap:16px;">
                 <div class="form-field">
-                  <label class="form-label" for="forgot-email">Google / School Email Address <span class="required-mark">*</span></label>
+                  <label class="form-label" for="forgot-email">Email Address <span class="required-mark">*</span></label>
                   <input
                     type="email"
                     id="forgot-email"
                     class="form-control ${fieldErrors.forgotEmail ? 'is-invalid' : ''}"
                     value="${escapeHtml(forgotState.email)}"
-                    placeholder="name@gmail.com or name@school.edu.ph"
+                    placeholder="name@school.edu.ph"
                     autocomplete="email"
                     required
                   />
@@ -445,7 +408,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                 </div>
 
                 <button type="submit" id="btn-send-reset" class="btn btn-primary" style="width:100%;" ${isBusy ? 'disabled' : ''}>
-                  ${isBusy ? 'Sending Code...' : 'Send Reset Code to Google / Email'}
+                  ${isBusy ? 'Sending...' : 'Send Reset Instructions'}
                 </button>
               </div>
             </form>
@@ -453,24 +416,24 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
               : forgotState.step === 'firebase-sent'
               ? `
             <div class="alert alert--success" role="status">
-              <div class="alert-title">Reset Link &amp; Code Dispatched</div>
+              <div class="alert-title">Reset Email Sent</div>
               <div>
-                A password reset email has been sent to <strong>${escapeHtml(forgotState.email)}</strong>. Open your Google / Gmail inbox (and Spam folder) and follow the link to choose a new password.
+                Check your inbox at <strong>${escapeHtml(forgotState.email)}</strong> to set a new password.
               </div>
             </div>
             <div style="display:flex; flex-direction:column; gap:10px;">
               <button type="button" id="btn-resend-reset" class="btn btn-outline" ${isBusy ? 'disabled' : ''}>
-                ${isBusy ? 'Sending...' : 'Resend Reset Email'}
+                ${isBusy ? 'Sending...' : 'Resend Email'}
               </button>
               <button type="button" id="btn-back-to-login-done" class="btn btn-primary">
-                Return to Log In
+                Back to Sign In
               </button>
             </div>
           `
               : `
             <div class="reset-code-banner" role="status">
               <div>
-                <strong>Demo Mode Verification Code:</strong> Since <strong>${escapeHtml(forgotState.email)}</strong> is stored in local Demo Mode, enter this 6-digit recovery code below to reset your password:
+                <strong>Verification Code</strong> for <strong>${escapeHtml(forgotState.email)}</strong>:
               </div>
               <div class="reset-code-value">${escapeHtml(forgotState.demoCode)}</div>
             </div>
@@ -478,14 +441,14 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
             <form id="forgot-demo-reset-form" novalidate>
               <div class="section-stack" style="gap:14px;">
                 <div class="form-field">
-                  <label class="form-label" for="reset-code">6-Digit Verification Code <span class="required-mark">*</span></label>
+                  <label class="form-label" for="reset-code">6-Digit Code <span class="required-mark">*</span></label>
                   <input
                     type="text"
                     id="reset-code"
                     class="form-control tabular-nums ${fieldErrors.resetCode ? 'is-invalid' : ''}"
                     inputmode="numeric"
                     maxlength="6"
-                    placeholder="Enter 6-digit code"
+                    placeholder="6-digit code"
                     required
                   />
                   ${renderFieldError('resetCode')}
@@ -498,7 +461,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                       type="password"
                       id="reset-new-password"
                       class="form-control ${fieldErrors.resetNewPassword ? 'is-invalid' : ''}"
-                      placeholder="Use uppercase, lowercase, number & symbol"
+                      placeholder="Uppercase, lowercase, number & symbol"
                       autocomplete="new-password"
                       required
                     />
@@ -524,7 +487,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                         id="reset-strength-bar"
                         class="password-progress-fill password-progress-fill--weak"
                         role="progressbar"
-                        aria-label="New password strength progress"
+                        aria-label="New password strength"
                         aria-valuemin="0"
                         aria-valuemax="100"
                         aria-valuenow="0"
@@ -532,22 +495,22 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                     </div>
                     <ul class="password-checklist">
                       <li id="reset-rule-len8" class="password-rule"><span class="password-rule-mark">[ ]</span> 8+ characters</li>
-                      <li id="reset-rule-upper" class="password-rule"><span class="password-rule-mark">[ ]</span> Uppercase (A-Z)</li>
-                      <li id="reset-rule-lower" class="password-rule"><span class="password-rule-mark">[ ]</span> Lowercase (a-z)</li>
-                      <li id="reset-rule-number" class="password-rule"><span class="password-rule-mark">[ ]</span> Number (0-9)</li>
-                      <li id="reset-rule-special" class="password-rule"><span class="password-rule-mark">[ ]</span> Special symbol (!@#$)</li>
+                      <li id="reset-rule-upper" class="password-rule"><span class="password-rule-mark">[ ]</span> Uppercase</li>
+                      <li id="reset-rule-lower" class="password-rule"><span class="password-rule-mark">[ ]</span> Lowercase</li>
+                      <li id="reset-rule-number" class="password-rule"><span class="password-rule-mark">[ ]</span> Number</li>
+                      <li id="reset-rule-special" class="password-rule"><span class="password-rule-mark">[ ]</span> Symbol</li>
                     </ul>
                   </div>
                 </div>
 
                 <div class="form-field">
-                  <label class="form-label" for="reset-confirm-password">Confirm New Password <span class="required-mark">*</span></label>
+                  <label class="form-label" for="reset-confirm-password">Confirm Password <span class="required-mark">*</span></label>
                   <div class="password-input-wrap">
                     <input
                       type="password"
                       id="reset-confirm-password"
                       class="form-control ${fieldErrors.resetConfirmPassword ? 'is-invalid' : ''}"
-                      placeholder="Re-enter new password"
+                      placeholder="Re-enter password"
                       autocomplete="new-password"
                       required
                     />
@@ -566,7 +529,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                 </div>
 
                 <button type="submit" class="btn btn-primary" style="width:100%;" ${isBusy ? 'disabled' : ''}>
-                  ${isBusy ? 'Updating Password...' : 'Verify Code & Update Password'}
+                  ${isBusy ? 'Updating...' : 'Update Password'}
                 </button>
               </div>
             </form>
@@ -576,11 +539,6 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       `
           : `
         <form id="register-form" novalidate>
-          <h2 style="font-size:20px; margin-bottom:6px;">Create School Account</h2>
-          <p style="font-size:14px; color:var(--text-secondary); margin-bottom:16px;">
-            Register as a School Representative / Student or School Head / Coordinator.
-          </p>
-
           <div class="form-grid">
             <div class="form-field form-field--full">
               <label class="form-label" for="reg-fullname">Full Name <span class="required-mark">*</span></label>
@@ -621,7 +579,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                 placeholder="09XXXXXXXXX"
                 required
               />
-              <span class="field-hint tabular-nums" id="reg-contact-counter">0 / 11 digits (digits only)</span>
+              <span class="field-hint tabular-nums" id="reg-contact-counter">0 / 11 digits</span>
               ${renderFieldError('contactNumber')}
             </div>
 
@@ -633,15 +591,15 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                 class="form-control ${fieldErrors.schoolName ? 'is-invalid' : ''}"
                 required
               >
-                <option value="">Select public school in Bulan</option>
+                <option value="">Select public school</option>
                 ${schoolOptions}
-                <option value="__other__">Other Public School (Specify below)</option>
+                <option value="__other__">Other Public School</option>
               </select>
               ${renderFieldError('schoolName')}
             </div>
 
             <div class="form-field">
-              <label class="form-label" for="reg-role">User Role <span class="required-mark">*</span></label>
+              <label class="form-label" for="reg-role">Role <span class="required-mark">*</span></label>
               <select id="reg-role" name="role" class="form-control" required>
                 <option value="${escapeHtml(USER_ROLES.STUDENT)}">${escapeHtml(USER_ROLES.STUDENT)}</option>
                 <option value="${escapeHtml(USER_ROLES.COORDINATOR)}">${escapeHtml(USER_ROLES.COORDINATOR)}</option>
@@ -649,13 +607,13 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
             </div>
 
             <div class="form-field form-field--full hidden" id="reg-custom-school-wrap">
-              <label class="form-label" for="reg-custom-school">Specify Public School Name <span class="required-mark">*</span></label>
+              <label class="form-label" for="reg-custom-school">Specify School Name <span class="required-mark">*</span></label>
               <input
                 type="text"
                 id="reg-custom-school"
                 name="customSchool"
                 class="form-control ${fieldErrors.customSchool ? 'is-invalid' : ''}"
-                placeholder="Enter complete school name"
+                placeholder="Enter school name"
               />
               ${renderFieldError('customSchool')}
             </div>
@@ -668,7 +626,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                   id="reg-password"
                   name="password"
                   class="form-control ${fieldErrors.password ? 'is-invalid' : ''}"
-                  placeholder="Use uppercase, lowercase, number & symbol"
+                  placeholder="Uppercase, lowercase, number & symbol"
                   autocomplete="new-password"
                   required
                 />
@@ -694,7 +652,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                     id="reg-strength-bar"
                     class="password-progress-fill password-progress-fill--weak"
                     role="progressbar"
-                    aria-label="Password strength progress"
+                    aria-label="Password strength"
                     aria-valuemin="0"
                     aria-valuemax="100"
                     aria-valuenow="0"
@@ -702,10 +660,10 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
                 </div>
                 <ul class="password-checklist">
                   <li id="reg-rule-len8" class="password-rule"><span class="password-rule-mark">[ ]</span> 8+ characters</li>
-                  <li id="reg-rule-upper" class="password-rule"><span class="password-rule-mark">[ ]</span> Uppercase (A-Z)</li>
-                  <li id="reg-rule-lower" class="password-rule"><span class="password-rule-mark">[ ]</span> Lowercase (a-z)</li>
-                  <li id="reg-rule-number" class="password-rule"><span class="password-rule-mark">[ ]</span> Number (0-9)</li>
-                  <li id="reg-rule-special" class="password-rule"><span class="password-rule-mark">[ ]</span> Special symbol (!@#$)</li>
+                  <li id="reg-rule-upper" class="password-rule"><span class="password-rule-mark">[ ]</span> Uppercase</li>
+                  <li id="reg-rule-lower" class="password-rule"><span class="password-rule-mark">[ ]</span> Lowercase</li>
+                  <li id="reg-rule-number" class="password-rule"><span class="password-rule-mark">[ ]</span> Number</li>
+                  <li id="reg-rule-special" class="password-rule"><span class="password-rule-mark">[ ]</span> Symbol</li>
                 </ul>
               </div>
             </div>
@@ -752,77 +710,38 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
     container.innerHTML = `
       <div class="auth-page page-enter">
         <header class="auth-header-bar">
-          <div class="auth-header-lockup">
-            <div class="seal-frame seal-frame--sm seal-frame--logo">
-              <img src="${SEAL_IMAGE_PATH}" alt="Official Seal of the Municipality of Bulan, Sorsogon" />
-            </div>
-            <div>
-              <div class="auth-header-title">Bulan Community Multi-Purpose Hall</div>
-              <div class="auth-header-sub">Student &amp; School Event Reservation System · Municipality of Bulan, Sorsogon</div>
-            </div>
-          </div>
+          <div class="auth-header-title">Bulan Multi-Purpose Hall</div>
           ${
             navigate
-              ? `<button type="button" id="auth-back-landing" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.14); color:#fff; border-color:rgba(255,255,255,0.35);">Landing Page</button>`
+              ? `<button type="button" id="auth-back-landing" class="btn btn-outline btn-sm">Home</button>`
               : ''
           }
         </header>
 
         <main class="auth-main">
-          <section class="auth-info-panel" aria-label="Portal Overview and Firebase Authentication">
+          <section class="auth-info-panel" aria-label="Portal Overview">
             <div>
-              <div style="display:flex; align-items:center; gap:16px; margin-bottom:20px;">
-                <div class="seal-frame seal-frame--lg seal-frame--logo">
-                  <img src="${SEAL_IMAGE_PATH}" alt="Municipality of Bulan Official Seal" />
-                </div>
-                <div>
-                  <div style="font-size:13px; font-weight:700; color:var(--bulan-yellow);">Official LGU Reservation Portal</div>
-                  <h1>Bulan Community Multi-Purpose Hall Student &amp; School Event Reservation System</h1>
-                </div>
+              <div style="font-size:12.5px; font-weight:700; color:var(--bulan-yellow);">
+                Municipality of Bulan · Sorsogon
               </div>
+              <h1>School Event Reservation Portal</h1>
               <p class="auth-info-lead">
-                Connected to Firebase Authentication and Cloud Firestore so public schools in Bulan, Sorsogon can check real-time hall availability, submit reservation requests, and track LGU approval across devices.
+                Sign in to access your role workspace for booking, school endorsement, or LGU schedule management.
               </p>
             </div>
 
-            <div class="auth-demo-box">
-              <h3>Prototype Demonstration Accounts (Quick Test)</h3>
-              <p class="auth-demo-note">
-                Use Google Sign-In for live Cloud Firestore persistence, or click any demo account below to test all three system roles immediately.
-              </p>
-              <div class="demo-account-list">
-                <div class="demo-account-row">
-                  <div class="demo-account-info">
-                    <div class="demo-account-role">LGU Admin / Hall Manager (Demo)</div>
-                    <div class="demo-account-creds">admin@bulan.gov.ph / admin123</div>
-                  </div>
-                  <button type="button" class="btn btn-accent btn-sm js-demo-fill" data-email="admin@bulan.gov.ph" data-pass="admin123">
-                    Use Admin
-                  </button>
-                </div>
-                <div class="demo-account-row">
-                  <div class="demo-account-info">
-                    <div class="demo-account-role">School Representative / Student (Demo)</div>
-                    <div class="demo-account-creds">maria.santos@bulan-nhs.edu.ph / student123</div>
-                  </div>
-                  <button type="button" class="btn btn-secondary btn-sm js-demo-fill" data-email="maria.santos@bulan-nhs.edu.ph" data-pass="student123">
-                    Use Student
-                  </button>
-                </div>
-                <div class="demo-account-row">
-                  <div class="demo-account-info">
-                    <div class="demo-account-role">School Head / Coordinator (Demo)</div>
-                    <div class="demo-account-creds">elena.reyes@bulan-nhs.edu.ph / coord123</div>
-                  </div>
-                  <button type="button" class="btn btn-secondary btn-sm js-demo-fill" data-email="elena.reyes@bulan-nhs.edu.ph" data-pass="coord123">
-                    Use Coordinator
-                  </button>
-                </div>
+            <div class="auth-feature-list">
+              <div class="auth-feature-item">
+                <div class="auth-feature-title">Live Availability</div>
+                <div class="auth-feature-desc">Check open dates and non-overlapping slots in real time.</div>
               </div>
-              <div style="margin-top:12px; display:flex; justify-content:flex-end;">
-                <button type="button" id="btn-reset-demo" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.35);">
-                  Restore Sample Demo Data
-                </button>
+              <div class="auth-feature-item">
+                <div class="auth-feature-title">7-Day Advance Filing</div>
+                <div class="auth-feature-desc">Automatic conflict checks and advance notice validation.</div>
+              </div>
+              <div class="auth-feature-item">
+                <div class="auth-feature-title">Endorsement &amp; Tracking</div>
+                <div class="auth-feature-desc">Follow requests from coordinator endorsement to LGU approval.</div>
               </div>
             </div>
           </section>
@@ -914,7 +833,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       const res = await resendVerificationEmail();
       isBusy = false;
       if (res.ok) {
-        successMessage = 'Verification email sent! Please check your inbox and spam folder.';
+        successMessage = 'Verification email sent.';
       } else {
         errorMessage = res.error;
       }
@@ -945,7 +864,6 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       }
     });
 
-    // Eye icon toggle for all password fields
     container.querySelectorAll('.js-toggle-password').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetId = btn.getAttribute('data-target');
@@ -959,35 +877,6 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       });
     });
 
-    container.querySelectorAll('.js-demo-fill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const email = btn.getAttribute('data-email') || '';
-        const pass = btn.getAttribute('data-pass') || '';
-        if (activeTab !== 'login') {
-          activeTab = 'login';
-          errorMessage = '';
-          successMessage = '';
-          fieldErrors = {};
-          render();
-        }
-        const emailInput = container.querySelector('#login-email');
-        const passInput = container.querySelector('#login-password');
-        if (emailInput) emailInput.value = email;
-        if (passInput) passInput.value = pass;
-        emailInput?.focus();
-      });
-    });
-
-    container.querySelector('#btn-reset-demo')?.addEventListener('click', () => {
-      resetDemoData();
-      errorMessage = '';
-      fieldErrors = {};
-      successMessage = 'Sample demonstration accounts and reservation records have been restored.';
-      render();
-      showToast('Sample demo data restored.', 'success');
-    });
-
-    // Complete Profile Form (after Google / verified Auth login)
     const completeProfileForm = container.querySelector('#complete-profile-form');
     if (completeProfileForm) {
       const schoolSelect = container.querySelector('#prof-school');
@@ -996,12 +885,12 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       const contactCounter = container.querySelector('#prof-contact-counter');
 
       contactInput?.addEventListener('input', () => {
-        const digitsOnly = contactInput.value.replace(/\D/g, '').slice(0, 11);
+        const digitsOnly = normalizePhoneDigits11(contactInput.value);
         if (contactInput.value !== digitsOnly) {
           contactInput.value = digitsOnly;
         }
         if (contactCounter) {
-          contactCounter.textContent = `${digitsOnly.length} / 11 digits (digits only)`;
+          contactCounter.textContent = `${digitsOnly.length} / 11 digits`;
         }
       });
 
@@ -1016,31 +905,33 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       completeProfileForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const fullName = container.querySelector('#prof-fullname').value.trim();
-        const contactNumber = container.querySelector('#prof-contact').value.replace(/\D/g, '').slice(0, 11);
+        const contactNumber = normalizePhoneDigits11(container.querySelector('#prof-contact').value);
         const schoolSel = container.querySelector('#prof-school').value;
         const customSchool = container.querySelector('#prof-custom-school').value.trim();
         const schoolName = schoolSel === '__other__' ? customSchool : schoolSel;
         const role = container.querySelector('#prof-role').value;
 
         const nextErrors = {};
-        if (!fullName || fullName.length < 2) nextErrors.fullName = 'Full Name is required (min 2 chars).';
-        if (!/^\d{11}$/.test(contactNumber)) {
-          nextErrors.contactNumber = 'Contact Number must be exactly 11 digits (e.g., 09171234567).';
+        if (!fullName || fullName.length < 2) {
+          nextErrors.fullName = 'Full Name is required.';
+        }
+        if (!isValidPhone11(contactNumber)) {
+          nextErrors.contactNumber = 'Enter an 11-digit mobile number.';
         }
         if (!schoolSel) {
-          nextErrors.schoolName = 'Please select your school or office.';
+          nextErrors.schoolName = 'Select your school or office.';
         } else if (schoolSel === '__other__' && customSchool.length < 2) {
-          nextErrors.customSchool = 'Please specify your school or office name.';
+          nextErrors.customSchool = 'Specify your school or office.';
         }
 
         if (Object.keys(nextErrors).length > 0) {
           fieldErrors = nextErrors;
-          errorMessage = 'Please complete the highlighted profile fields.';
+          errorMessage = 'Please complete the highlighted fields.';
           render();
           container.querySelector('#prof-fullname').value = fullName;
           container.querySelector('#prof-contact').value = contactNumber;
           const cnt = container.querySelector('#prof-contact-counter');
-          if (cnt) cnt.textContent = `${contactNumber.length} / 11 digits (digits only)`;
+          if (cnt) cnt.textContent = `${contactNumber.length} / 11 digits`;
           container.querySelector('#prof-school').value = schoolSel;
           container.querySelector('#prof-role').value = role;
           if (schoolSel === '__other__') {
@@ -1081,12 +972,12 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
         const password = container.querySelector('#login-password').value;
 
         const nextErrors = {};
-        if (!email) nextErrors.loginEmail = 'Email address is required.';
+        if (!email) nextErrors.loginEmail = 'Email is required.';
         if (!password) nextErrors.loginPassword = 'Password is required.';
 
         if (Object.keys(nextErrors).length > 0) {
           fieldErrors = nextErrors;
-          errorMessage = 'Please enter both your email address and password.';
+          errorMessage = 'Enter your email address and password.';
           render();
           if (container.querySelector('#login-email')) {
             container.querySelector('#login-email').value = email;
@@ -1125,9 +1016,9 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       forgotRequestForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const email = container.querySelector('#forgot-email')?.value.trim() || '';
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          fieldErrors = { forgotEmail: 'Please enter a valid Google or school email address.' };
-          errorMessage = 'Please enter a valid email address.';
+        if (!email || !isValidEmail(email)) {
+          fieldErrors = { forgotEmail: 'Enter a valid email address.' };
+          errorMessage = 'Enter a valid email address.';
           forgotState.email = email;
           render();
           return;
@@ -1150,7 +1041,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
         }
 
         if (res.mode === 'demo-preset') {
-          successMessage = `Demo account (${res.email}) uses the quick-test password shown in the Prototype Demonstration Accounts box on the left.`;
+          successMessage = `Password resets for ${res.email} are managed by the system administrator.`;
           render();
           return;
         }
@@ -1161,7 +1052,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
             email: res.email,
             demoCode: res.demoCode,
           };
-          showToast('6-digit Demo Mode verification code generated.', 'success');
+          showToast('Verification code generated.', 'success');
           render();
           return;
         }
@@ -1171,7 +1062,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
           email: res.email,
           demoCode: '',
         };
-        showToast('Password reset email sent to your Google / email inbox.', 'success');
+        showToast('Password reset email sent.', 'success');
         render();
       });
     }
@@ -1184,7 +1075,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       const res = await requestPasswordReset(forgotState.email);
       isBusy = false;
       if (res.ok) {
-        successMessage = `Reset instructions re-sent to ${forgotState.email}.`;
+        successMessage = `Reset instructions sent to ${forgotState.email}.`;
         showToast('Reset email sent.', 'success');
       } else {
         errorMessage = res.error;
@@ -1217,23 +1108,23 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
         const confirmPassword = confirmPassInput?.value || '';
 
         const nextErrors = {};
-        if (code.length !== 6) nextErrors.resetCode = 'Enter the 6-digit verification code.';
+        if (code.length !== 6) nextErrors.resetCode = 'Enter the 6-digit code.';
         const strength = evaluatePasswordStrength(newPassword);
         if (!newPassword) {
           nextErrors.resetNewPassword = 'New password is required.';
         } else if (!strength.isComplete) {
           nextErrors.resetNewPassword =
-            'Password must include 8+ characters with uppercase, lowercase, number, and special symbol.';
+            'Must include 8+ chars, uppercase, lowercase, number, and symbol.';
         }
         if (!confirmPassword) {
-          nextErrors.resetConfirmPassword = 'Please confirm your new password.';
+          nextErrors.resetConfirmPassword = 'Confirm your new password.';
         } else if (newPassword && newPassword !== confirmPassword) {
           nextErrors.resetConfirmPassword = 'Passwords do not match.';
         }
 
         if (Object.keys(nextErrors).length > 0) {
           fieldErrors = nextErrors;
-          errorMessage = 'Please fix the highlighted fields.';
+          errorMessage = 'Please check the highlighted fields.';
           render();
           if (container.querySelector('#reset-code')) container.querySelector('#reset-code').value = code;
           if (container.querySelector('#reset-new-password')) {
@@ -1266,8 +1157,8 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
         }
 
         activeTab = 'login';
-        successMessage = `Password updated for ${forgotState.email}. You can now log in with your new password.`;
-        showToast('Password updated successfully.', 'success');
+        successMessage = `Password updated for ${forgotState.email}.`;
+        showToast('Password updated.', 'success');
         const savedEmail = forgotState.email;
         forgotState = { step: 'request', email: '', demoCode: '' };
         render();
@@ -1284,18 +1175,17 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       const contactInput = container.querySelector('#reg-contact');
       const contactCounter = container.querySelector('#reg-contact-counter');
       const regPasswordInput = container.querySelector('#reg-password');
+      const regConfirmInput = container.querySelector('#reg-confirm-password');
 
       contactInput?.addEventListener('input', () => {
-        const digitsOnly = contactInput.value.replace(/\D/g, '').slice(0, 11);
+        const digitsOnly = normalizePhoneDigits11(contactInput.value);
         if (contactInput.value !== digitsOnly) {
           contactInput.value = digitsOnly;
         }
         if (contactCounter) {
-          contactCounter.textContent = `${digitsOnly.length} / 11 digits (digits only)`;
+          contactCounter.textContent = `${digitsOnly.length} / 11 digits`;
         }
       });
-
-      const regConfirmInput = container.querySelector('#reg-confirm-password');
 
       regPasswordInput?.addEventListener('input', () => {
         updatePasswordStrengthUI(regPasswordInput.value);
@@ -1317,7 +1207,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
         e.preventDefault();
         const fullName = container.querySelector('#reg-fullname').value.trim();
         const email = container.querySelector('#reg-email').value.trim();
-        const contactNumber = container.querySelector('#reg-contact').value.replace(/\D/g, '').slice(0, 11);
+        const contactNumber = normalizePhoneDigits11(container.querySelector('#reg-contact').value);
         const schoolSel = container.querySelector('#reg-school').value;
         const customSchool = container.querySelector('#reg-custom-school').value.trim();
         const schoolName = schoolSel === '__other__' ? customSchool : schoolSel;
@@ -1332,7 +1222,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
           container.querySelector('#reg-email').value = email;
           container.querySelector('#reg-contact').value = contactNumber;
           const cnt = container.querySelector('#reg-contact-counter');
-          if (cnt) cnt.textContent = `${contactNumber.length} / 11 digits (digits only)`;
+          if (cnt) cnt.textContent = `${contactNumber.length} / 11 digits`;
           container.querySelector('#reg-school').value = schoolSel;
           container.querySelector('#reg-role').value = role;
           if (schoolSel === '__other__') {
@@ -1347,21 +1237,21 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
         const nextErrors = {};
         if (!fullName || fullName.length < 2) nextErrors.fullName = 'Full Name is required.';
         if (!email) {
-          nextErrors.email = 'Email address is required.';
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          nextErrors.email = 'Please enter a valid email address.';
+          nextErrors.email = 'Email is required.';
+        } else if (!isValidEmail(email)) {
+          nextErrors.email = 'Enter a valid email address.';
         }
 
         if (!contactNumber) {
-          nextErrors.contactNumber = 'Contact Number is required.';
-        } else if (!/^\d{11}$/.test(contactNumber)) {
-          nextErrors.contactNumber = 'Contact Number must be exactly 11 digits (e.g., 09171234567).';
+          nextErrors.contactNumber = 'Contact number is required.';
+        } else if (!isValidPhone11(contactNumber)) {
+          nextErrors.contactNumber = 'Enter an 11-digit mobile number.';
         }
 
         if (!schoolSel) {
-          nextErrors.schoolName = 'Please select your school.';
+          nextErrors.schoolName = 'Select your school.';
         } else if (schoolSel === '__other__' && customSchool.length < 2) {
-          nextErrors.customSchool = 'Please specify your school name.';
+          nextErrors.customSchool = 'Specify your school name.';
         }
 
         const strength = evaluatePasswordStrength(password);
@@ -1369,18 +1259,18 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
           nextErrors.password = 'Password is required.';
         } else if (!strength.isComplete) {
           nextErrors.password =
-            'Password must include 8+ characters with uppercase, lowercase, number, and special symbol.';
+            'Must include 8+ chars, uppercase, lowercase, number, and symbol.';
         }
 
         if (!confirmPassword) {
-          nextErrors.confirmPassword = 'Please confirm your password.';
+          nextErrors.confirmPassword = 'Confirm your password.';
         } else if (password && password !== confirmPassword) {
           nextErrors.confirmPassword = 'Passwords do not match.';
         }
 
         if (Object.keys(nextErrors).length > 0) {
           fieldErrors = nextErrors;
-          errorMessage = 'Please complete or fix the highlighted registration fields.';
+          errorMessage = 'Please complete the highlighted fields.';
           render();
           restoreRegSnapshot();
           return;
@@ -1410,12 +1300,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
         }
 
         if (res.user) {
-          showToast(
-            res.isDemoFallback
-              ? 'Account created in local Demo Mode. Enable Email/Password in Firebase Console for cloud sync.'
-              : 'Account created and signed in successfully.',
-            'success'
-          );
+          showToast('Account created and signed in.', 'success');
           onLoginSuccess(res.user);
         } else {
           render();

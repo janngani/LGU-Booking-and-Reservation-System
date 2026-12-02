@@ -1,20 +1,19 @@
 /**
- * calendar.js
- * PAGE 3: AVAILABILITY CALENDAR (and reusable Monthly Calendar Widget for Admin Panel)
- * Displays monthly grid with Green (Available), Red (Booked / Approved),
- * Yellow (Pending), and Blue (Selected) indicators plus slot-level inspection.
+ * calendarWidget.js
+ * Reusable monthly availability calendar + selected-date detail panel.
+ * Supports Public Guest, Student, Coordinator, and Admin Master Calendar modes.
  */
 
+import { RESERVATION_STATUS } from '../config/constants.js';
+import { getReservations } from '../services/reservationService.js';
 import {
-  RESERVATION_STATUS,
   addDaysToDateStr,
   diffDaysBetween,
-  escapeHtml,
   formatLongDate,
   formatTime12h,
-  getReservations,
   getTodayDateStr,
-} from './storage.js';
+} from '../utils/date.js';
+import { escapeHtml } from '../utils/dom.js';
 
 const MONTH_NAMES = [
   'January',
@@ -33,10 +32,6 @@ const MONTH_NAMES = [
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/**
- * Computes date status classification from localStorage reservation records.
- * Rejected requests do NOT mark a date as booked or pending.
- */
 function getDayReservationSummary(dateStr, reservations) {
   const dayRecords = reservations.filter((r) => r.reservationDate === dateStr);
   const approved = dayRecords.filter((r) => r.status === RESERVATION_STATUS.APPROVED);
@@ -53,10 +48,6 @@ function getDayReservationSummary(dateStr, reservations) {
   return { state, approved, pending, rejected, activeCount: approved.length + pending.length };
 }
 
-/**
- * Renders a reusable monthly calendar + selected-date detail panel into `targetEl`.
- * Supports both Public Availability view and Admin Master Calendar mode.
- */
 export function mountCalendarWidget(
   targetEl,
   {
@@ -74,7 +65,7 @@ export function mountCalendarWidget(
   const [initY, initM] = initialDate.split('-').map(Number);
 
   let viewYear = initY;
-  let viewMonth = initM - 1; // 0-indexed
+  let viewMonth = initM - 1;
   let selectedDateStr = initialDate;
 
   function renderSkeleton() {
@@ -138,11 +129,11 @@ export function mountCalendarWidget(
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
 
     const dayCells = [];
-    for (let i = 0; i < startWeekday; i++) {
+    for (let i = 0; i < startWeekday; i += 1) {
       dayCells.push(`<div class="calendar-day calendar-day--empty" aria-hidden="true"></div>`);
     }
 
-    for (let day = 1; day <= daysInMonth; day++) {
+    for (let day = 1; day <= daysInMonth; day += 1) {
       const mStr = String(viewMonth + 1).padStart(2, '0');
       const dStr = String(day).padStart(2, '0');
       const dateStr = `${viewYear}-${mStr}-${dStr}`;
@@ -184,7 +175,6 @@ export function mountCalendarWidget(
       `);
     }
 
-    // Selected date details
     const selectedSummary = getDayReservationSummary(selectedDateStr, reservations);
     const activeSlots = [...selectedSummary.approved, ...selectedSummary.pending].sort((a, b) =>
       a.startTime.localeCompare(b.startTime)
@@ -197,16 +187,16 @@ export function mountCalendarWidget(
       activeSlots.length === 0
         ? `
           <div class="alert alert--success" style="margin-bottom:14px;">
-            <div class="alert-title">Open Schedule</div>
-            <div>No approved or pending reservations on ${escapeHtml(formatLongDate(selectedDateStr))}. All operating hours are currently available.</div>
+            <div class="alert-title">Open Date</div>
+            <div>No active bookings on ${escapeHtml(formatLongDate(selectedDateStr))}.</div>
           </div>
         `
         : `
           <p style="font-size:13px; color:var(--text-secondary); margin-bottom:10px;">
             ${
               selectedSummary.approved.length > 0
-                ? 'Time ranges marked <strong>Approved (Booked)</strong> are occupied. Non-overlapping time windows on the same day may still be requested.'
-                : 'This date has pending request(s) awaiting LGU review. Non-overlapping time slots remain open.'
+                ? 'Booked slots are shown below. Non-overlapping times remain open.'
+                : 'Pending slot(s) awaiting review. Non-overlapping times remain open.'
             }
           </p>
           <div class="slot-list">
@@ -217,7 +207,7 @@ export function mountCalendarWidget(
                     ? 'status-badge--approved'
                     : 'status-badge--pending';
                 const badgeText =
-                  slot.status === RESERVATION_STATUS.APPROVED ? 'APPROVED · BOOKED' : 'PENDING REVIEW';
+                  slot.status === RESERVATION_STATUS.APPROVED ? 'APPROVED' : 'PENDING';
                 return `
                   <div class="slot-card">
                     <div class="slot-card-top">
@@ -227,13 +217,13 @@ export function mountCalendarWidget(
                     <div class="slot-school">${escapeHtml(slot.schoolName)}</div>
                     <div class="slot-purpose">${escapeHtml(slot.eventPurpose)}</div>
                     <div style="font-size:12px; color:var(--text-muted); margin-top:4px;" class="tabular-nums">
-                      ID: <span class="mono-code">${escapeHtml(slot.id)}</span> · Est. ${Number(slot.estimatedAttendees)} attendees
+                      <span class="mono-code">${escapeHtml(slot.id)}</span> · ${Number(slot.estimatedAttendees)} attendees
                     </div>
                     ${
                       isAdminMode
                         ? `
                       <div class="table-actions" style="margin-top:10px;">
-                        <button type="button" class="btn btn-outline btn-sm js-cal-inspect" data-id="${escapeHtml(slot.id)}">View Details</button>
+                        <button type="button" class="btn btn-outline btn-sm js-cal-inspect" data-id="${escapeHtml(slot.id)}">Details</button>
                         ${
                           slot.status === RESERVATION_STATUS.PENDING
                             ? `
@@ -257,8 +247,8 @@ export function mountCalendarWidget(
       isAdminMode && selectedSummary.rejected.length > 0
         ? `
         <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-hairline);">
-          <div style="font-size:13px; font-weight:700; color:var(--text-secondary); margin-bottom:8px;">
-            Rejected Requests on This Date (Do Not Block Availability)
+          <div style="font-size:12.5px; font-weight:700; color:var(--text-secondary); margin-bottom:8px;">
+            Rejected Requests
           </div>
           <div class="slot-list" style="margin-top:0;">
             ${selectedSummary.rejected
@@ -272,7 +262,7 @@ export function mountCalendarWidget(
                 <div class="slot-school">${escapeHtml(slot.schoolName)}</div>
                 <div class="slot-purpose">${escapeHtml(slot.eventPurpose)}</div>
                 <div style="margin-top:8px;">
-                  <button type="button" class="btn btn-outline btn-sm js-cal-inspect" data-id="${escapeHtml(slot.id)}">View Details</button>
+                  <button type="button" class="btn btn-outline btn-sm js-cal-inspect" data-id="${escapeHtml(slot.id)}">Details</button>
                 </div>
               </div>
             `
@@ -288,20 +278,20 @@ export function mountCalendarWidget(
       if (isSelectedPast) {
         reserveNoticeHtml = `
           <div class="alert alert--warning" style="margin-top:16px; margin-bottom:0;">
-            Past dates cannot be reserved. Select a date at least 7 days from today (${escapeHtml(formatLongDate(minEligibleStr))} or later).
+            Past dates cannot be reserved. Select ${escapeHtml(formatLongDate(minEligibleStr))} or later.
           </div>
         `;
       } else if (!meetsAdvanceRule) {
         reserveNoticeHtml = `
           <div class="alert alert--warning" style="margin-top:16px; margin-bottom:0;">
-            <strong>One-Week Advance Filing Required:</strong> Reservations must be submitted at least 7 days before the event. Earliest eligible date is <strong>${escapeHtml(formatLongDate(minEligibleStr))}</strong>.
+            <strong>7-Day Filing Rule:</strong> Earliest bookable date is <strong>${escapeHtml(formatLongDate(minEligibleStr))}</strong>.
           </div>
         `;
       } else {
         reserveNoticeHtml = `
           <div style="margin-top:18px;">
             <button type="button" id="cal-btn-reserve-date" class="btn btn-primary" style="width:100%;">
-              Reserve Time Slot on ${escapeHtml(selectedDateStr)}
+              Reserve ${escapeHtml(selectedDateStr)} <span class="btn-arrow" aria-hidden="true">&rarr;</span>
             </button>
           </div>
         `;
@@ -315,22 +305,22 @@ export function mountCalendarWidget(
             <h2 class="calendar-month-label">${MONTH_NAMES[viewMonth]} ${viewYear}</h2>
             <div class="calendar-nav-group">
               <button type="button" class="btn btn-outline btn-sm" id="cal-prev-month" aria-label="Previous Month">
-                &larr; Previous Month
+                &larr; Prev
               </button>
               <button type="button" class="btn btn-outline btn-sm" id="cal-today-btn">
                 Today
               </button>
               <button type="button" class="btn btn-outline btn-sm" id="cal-next-month" aria-label="Next Month">
-                Next Month &rarr;
+                Next &rarr;
               </button>
             </div>
           </div>
 
-          <div class="calendar-legend" style="margin-bottom:16px;" aria-label="Calendar Status Legend">
-            <span class="legend-item"><span class="legend-swatch legend-swatch--available"></span> Green = Available</span>
-            <span class="legend-item"><span class="legend-swatch legend-swatch--booked"></span> Red = Booked</span>
-            <span class="legend-item"><span class="legend-swatch legend-swatch--pending"></span> Yellow = Pending</span>
-            <span class="legend-item"><span class="legend-swatch legend-swatch--selected"></span> Blue = Selected Date</span>
+          <div class="calendar-legend" style="margin-bottom:16px;" aria-label="Status Legend">
+            <span class="legend-item"><span class="legend-swatch legend-swatch--available"></span> Available</span>
+            <span class="legend-item"><span class="legend-swatch legend-swatch--booked"></span> Booked</span>
+            <span class="legend-item"><span class="legend-swatch legend-swatch--pending"></span> Pending</span>
+            <span class="legend-item"><span class="legend-swatch legend-swatch--selected"></span> Selected</span>
           </div>
 
           <div class="calendar-weekdays" aria-hidden="true">
@@ -343,7 +333,7 @@ export function mountCalendarWidget(
         </div>
 
         <aside class="card" aria-label="Selected Date Schedule">
-          <div style="font-size:12px; font-weight:700; color:var(--bulan-blue);">Selected Date Schedule</div>
+          <div style="font-size:12px; font-weight:700; color:var(--bulan-blue);">Selected Date</div>
           <h3 class="card-title" style="margin-top:4px; margin-bottom:12px;">${escapeHtml(formatLongDate(selectedDateStr))}</h3>
           ${slotsHtml}
           ${rejectedSectionHtml}
@@ -416,37 +406,9 @@ export function mountCalendarWidget(
       if (document.contains(targetEl)) {
         render();
       }
-    }, 240);
+    }, 220);
   } else {
     render();
   }
   return { refresh: render };
-}
-
-export function renderAvailabilityCalendarPage(container, { currentUser = null, navigateWithDate }) {
-  container.innerHTML = `
-    <div class="section-stack">
-      <div class="page-header">
-        <div>
-          <h1 class="page-title">Hall Availability Calendar</h1>
-          <p class="page-subtitle">
-            Check available dates and inspect existing time slots for the Bulan Community Multi-Purpose Hall. Two events on the same day are allowed when their time slots do not overlap.
-          </p>
-        </div>
-      </div>
-
-      <div id="availability-calendar-host"></div>
-    </div>
-  `;
-
-  const host = container.querySelector('#availability-calendar-host');
-  const isAdminUser = currentUser && currentUser.role === 'LGU Admin / Hall Manager';
-  mountCalendarWidget(host, {
-    isAdminMode: false,
-    onReserveDate: isAdminUser
-      ? null
-      : (dateStr) => {
-          navigateWithDate('reserve', dateStr);
-        },
-  });
 }
