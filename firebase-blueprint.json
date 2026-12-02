@@ -1,0 +1,391 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered portal user profile for Bulan Community Multi-Purpose Hall Reservation System.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Full name of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 150,
+          "description": "Verified email address of the user (PII)."
+        },
+        "contactNumber": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^[0-9]{11}$",
+          "description": "11-digit Philippine mobile contact number (PII)."
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150,
+          "description": "Public school or LGU office represented by the user."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "School Representative / Student",
+            "School Head / Coordinator",
+            "LGU Admin / Hall Manager"
+          ],
+          "maxLength": 60,
+          "description": "Assigned role in the reservation system."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "contactNumber",
+        "schoolName",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted LGU Admin / Hall Manager registry entry keyed by UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 150
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Complete hall reservation request submitted by a school representative or coordinator, including contact info and LGU remarks.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Human-readable reservation ID matching the document ID."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the requester."
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "contactPerson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "contactNumber": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 15,
+          "pattern": "^[0-9\\-]{11,15}$"
+        },
+        "reservationDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "endTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "eventPurpose": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 250
+        },
+        "estimatedAttendees": {
+          "type": "integer"
+        },
+        "equipmentNeeded": {
+          "type": "array",
+          "description": "Bounded list (1 to 15 items) of requested hall equipment."
+        },
+        "submissionDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"],
+          "maxLength": 20
+        },
+        "coordinatorEndorsed": {
+          "type": "boolean"
+        },
+        "endorsedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "endorsedDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "adminRemarks": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "schoolName",
+        "contactPerson",
+        "contactNumber",
+        "reservationDate",
+        "startTime",
+        "endTime",
+        "eventPurpose",
+        "estimatedAttendees",
+        "equipmentNeeded",
+        "submissionDate",
+        "status",
+        "coordinatorEndorsed",
+        "endorsedBy",
+        "endorsedDate",
+        "adminRemarks",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicScheduleSlot": {
+      "title": "PublicScheduleSlot",
+      "description": "Non-PII public availability schedule entry mirrored atomically from active (PENDING or APPROVED) reservations for the calendar and school coordinator view.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "reservationDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "endTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "eventPurpose": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 250
+        },
+        "estimatedAttendees": {
+          "type": "integer"
+        },
+        "equipmentNeeded": {
+          "type": "array"
+        },
+        "submissionDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"],
+          "maxLength": 20
+        },
+        "coordinatorEndorsed": {
+          "type": "boolean"
+        },
+        "endorsedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "endorsedDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "schoolName",
+        "reservationDate",
+        "startTime",
+        "endTime",
+        "eventPurpose",
+        "estimatedAttendees",
+        "equipmentNeeded",
+        "submissionDate",
+        "status",
+        "coordinatorEndorsed",
+        "endorsedBy",
+        "endorsedDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FacilitiesInfo": {
+      "title": "FacilitiesInfo",
+      "description": "Hall facility metadata and equipment inventory displayed on the Landing Page and Home Page.",
+      "type": "object",
+      "properties": {
+        "hallName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "location": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "capacityNote": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 300
+        },
+        "operatingHours": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "lastUpdatedNote": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list (1 to 12 items) of facility amenity objects."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "hallName",
+        "location",
+        "capacityNote",
+        "operatingHours",
+        "lastUpdatedNote",
+        "items",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles containing PII (email, 11-digit contactNumber) and assigned role."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted LGU Admin / Hall Manager UID registry."
+    },
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Full reservation requests including contact details and LGU Admin remarks."
+    },
+    "/publicSchedule/{slotId}": {
+      "schema": { "$ref": "#/entities/PublicScheduleSlot" },
+      "description": "Non-PII active schedule slots (PENDING and APPROVED) mirrored atomically for the Availability Calendar and Coordinator endorsement queue."
+    },
+    "/facilities/{docId}": {
+      "schema": { "$ref": "#/entities/FacilitiesInfo" },
+      "description": "Hall facility information document stored at facilities/hall_info."
+    }
+  }
+}

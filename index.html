@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bulan Community Multi-Purpose Hall Student &amp; School Event Reservation System</title>
+    <link rel="icon" type="image/png" href="/assets/aistudio/image_2478183c.png" />
+    <meta
+      name="description"
+      content="Official local government portal for public schools in Bulan, Sorsogon to check availability, submit reservation requests, and track bookings for the Bulan Community Multi-Purpose Hall."
+    />
+    <meta
+      property="og:title"
+      content="Bulan Community Multi-Purpose Hall Student &amp; School Event Reservation System"
+    />
+    <meta
+      property="og:description"
+      content="Check availability, submit school event reservation requests, and manage bookings for the Bulan Community Multi-Purpose Hall."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <div id="app" class="app-root">
+      <!-- Populated dynamically by src/main.js -->
+    </div>
+
+    <!-- Global Accessible Modal Root -->
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h2 id="modal-title" class="modal-title">Details</h2>
+          <button type="button" id="modal-close-btn" class="icon-btn" aria-label="Close dialog">&times;</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+        <div id="modal-footer" class="modal-footer"></div>
+      </div>
+    </div>
+
+    <!-- Global Notification Toast -->
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

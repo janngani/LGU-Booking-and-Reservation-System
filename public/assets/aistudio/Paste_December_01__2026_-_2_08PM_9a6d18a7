@@ -1,0 +1,326 @@
+		Republic of the Philippines
+Sorsogon State University
+COLLEGE OF INFORMATION AND
+COMMUNICATION TECHNOLOGY 
+Bulan Campus
+Zone-8, Bulan, Sorsogon
+Tel. No.; 056 311-0103; Email address: @sorsu.edu.ph
+
+BULAN COMMUNITY MULTI-PURPOSE HALL
+STUDENT & SCHOOL EVENT
+RESERVATION SYSTEM
+Midterm Project Paper (Initial Version)
+SUBJECT:
+FRONTEND DEVELOPMENT
+SUBMITTED BY:
+KYLE BRIAN HICAP – PROJECT LEADER / SYSTEM ANALYST
+MYKAELA GORDOLA – TECHNICAL WRITER
+PAULENE MAE GIBA – FRONTEND DEVELOPER 1 (UI)
+HARLENE GARLAN – FRONTEND DEVELOPER 2 (JS/LOGIC)
+BSIT 3-4
+SUBMITTED TO:
+[TO CONFIRM: INSTRUCTOR’S NAME]
+DATE:
+DECEMBER 2, 2026
+
+ CHAPTER 1 – INTRODUCTION
+1.1 Background of the Project
+The Bulan Community Multi-Purpose Hall is a large public facility in Bulan, Sorsogon, managed by the Local Government Unit (LGU). It serves all public schools in the municipality and is commonly used for school programs, district-wide events, intramurals, graduation ceremonies, and other official school activities.
+At present, reserving the hall is walk-in and paper-based. A school representative goes to the LGU office, fills out a printed form, submits it, and waits for manual approval, which usually takes two to five working days. Some schools inquire by phone or directly at the municipal office. Because bookings are recorded in logbooks and there is no public calendar, a school can only learn whether a date is free by visiting the office during office hours.
+To understand the situation firsthand, the proponents interviewed two LGU staff members and six student leaders and school representatives from different schools in Bulan on November 22–25, 2026, and observed the reservation process directly. [TO CONFIRM: add one or two sentences on why the group chose this hall, for example a personal or school experience of a booking problem.]
+This project proposes a web-based reservation system that lets schools view hall availability, submit reservation requests online, and track their status, while giving the LGU a single calendar and panel to review and decide on every request. It falls under the Appointment and Reservation System category of the approved project list.
+1.2 Statement of the Problem
+The current manual process causes delays, conflicts, and uncertainty for both schools and the LGU. Specifically, the proponents observed the following problems:
+1.	Double booking. Two schools or groups can be scheduled for the same time because records are kept only in logbooks.
+2.	Lost or misfiled request forms. Printed forms can be misplaced, leaving schools without a record of their request.
+3.	Unclear availability. Schools cannot check which dates are open without going to the LGU office during office hours.
+4.	Slow response and follow-ups. Approval takes two to five working days, and schools must call or visit to ask about the status of a request.
+The main question this project addresses is: How can the reservation of the Bulan Community Multi-Purpose Hall be made faster, more transparent, and free of scheduling conflicts for all public schools?
+1.3 General Objective
+To design and develop a responsive, accessible frontend web application that allows public schools in Bulan to check availability, request, and track reservations of the Bulan Community Multi-Purpose Hall, and allows the LGU to manage and approve those requests in one place.
+1.4 Specific Objectives
+1.	To analyze the existing walk-in, paper-based reservation process and identify its problems through interviews and observation.
+2.	To provide a public availability calendar that shows booked slots in red and available slots in green.
+3.	To build a reservation form with validation that checks all required fields and blocks past dates.
+4.	To detect and warn about conflicting time slots before a request is submitted, reducing double booking.
+5.	To let school representatives track the status of their requests (Pending, Approved, Rejected) using color-coded indicators.
+6.	To provide an admin panel where LGU staff can approve or reject requests and view all bookings.
+7.	To provide a role-based login so the system knows who made a request and which school they represent.
+8.	To apply HTML5, CSS3, and JavaScript ES6+ fundamentals, including responsive design and basic accessibility, in an organized project structure.
+1.5 Scope and Limitations
+Scope
+•	Covers the reservation of one facility: the Bulan Community Multi-Purpose Hall.
+•	Supports three user roles: School Representative/Student, School Head/Coordinator, and LGU Admin/Hall Manager.
+•	Includes seven pages or views: Login/Registration, Home/About the Hall, Availability Calendar, Reservation Form, My Reservations, Admin Calendar and Panel, and Guidelines and Requirements.
+•	Captures the required reservation details: school name and contact person, date and time (start–end), purpose, estimated number of attendees, and equipment needed.
+•	Implements four JavaScript features: availability calendar, form validation, conflict detection, and status display.
+Limitations (Midterm version)
+•	Data is stored in the browser's localStorage, so accounts and reservations exist only on the device being used and are not shared across users or computers. A cloud database (Firebase Cloud Firestore) is planned for Finals.
+•	Login is a prototype and is not secure enough for real deployment. Secure authentication is planned for Finals.
+•	The official request letter and fees are described in the Guidelines page and handled outside the system; the system does not upload letters or process payments.
+•	No automatic email or SMS notifications are sent.
+•	The system is not yet hosted online. Deployment through Vercel is planned for Finals.
+•	The prototype was built with plain HTML, CSS, and JavaScript; React and TypeScript are part of the Finals phase.
+1.6 Significance of the Project
+•	School representatives and students: can check availability and submit requests from any device, without repeated trips to the LGU office, and can see the status of their request at any time.
+•	School heads and coordinators: can endorse or verify requests so the LGU receives properly vetted submissions.
+•	LGU admin and hall manager: gets one digital calendar and request list, which reduces lost forms, avoids double booking, and shortens approval time.
+•	The community: a fairer and more transparent process helps ensure that every public school has equal access to a shared public space.
+•	Future developers and researchers: the paper documents a real local problem and a working prototype that can be extended into a complete municipal system.
+•	The proponents: the project applies frontend development skills to a real client need in the community.
+1.7 Sustainable Development Goal (SDG) Alignment
+SDG 11: Sustainable Cities and Communities — Target 11.7: “Provide universal access to safe, inclusive and accessible, green and public spaces.”
+The hall is a public facility managed by the LGU for all schools in Bulan. By making availability visible and requests trackable, the system makes it easier, fairer, and more transparent for every school to reserve and use this shared community space. It prevents scheduling conflicts and supports equal access to the facility.
+CHAPTER 2 – SYSTEM ANALYSIS AND DESIGN
+2.1 Existing System or Identified Problem
+The current process is entirely manual:
+1.	A school representative visits the LGU office (or inquires by phone or at the municipal office).
+2.	The representative fills out a printed reservation form and submits it.
+3.	The LGU admin reviews the request manually and checks the logbook for conflicts.
+4.	The school waits for approval, usually two to five working days, and follows up in person or by phone.
+5.	The approved booking is written in the logbook.
+Problem	Effect
+Records kept only in logbooks	Double booking of the same time slot
+Paper forms	Lost or misfiled requests
+No public calendar	Availability can only be checked in person, during office hours
+Manual approval and follow-ups	Slow response, repeated visits or calls
+
+These findings come from the proponents' interviews with 2 LGU staff and 6 student leaders/school representatives on November 22–25, 2026, and from direct observation of the process. [TO CONFIRM: add one notable quote or finding from the interviews, anonymized if needed.]
+2.2 Proposed System
+The Bulan Community Multi-Purpose Hall Student & School Event Reservation System is a web application that moves the reservation process online. Users log in so that each request is tied to a person and a school. Schools see a color-coded availability calendar, submit a validated reservation form, and follow the status of their requests. The system checks for conflicts before a request is accepted. The LGU admin sees all bookings on one calendar and approves or rejects requests from a single panel.
+The reservation rules from the LGU are built into the design: requests must be submitted at least one week in advance, an official request letter from the school is required, LGU approval is needed before a booking is confirmed, and fees may apply depending on the event type. These are shown on the Guidelines and Requirements page.
+2.3 Target Users
+User	Description	Main actions
+School Representative / Student	Student leader or staff member who needs the hall for a school activity	View availability, submit reservation requests, check request status
+School Head / Coordinator	Head or coordinator of a school	Endorse or verify requests from their school
+LGU Admin / Hall Manager	LGU staff who manages the hall	Approve or reject requests, manage the calendar, view all bookings
+
+Each user logs in so the system knows who made the request and which school they represent.
+2.4 Functional Requirements
+ID	Requirement
+FR-01	The system shall allow users to register and log in, and shall identify each user's role and school.
+FR-02	The system shall display information about the hall (description, photos, capacity).
+FR-03	The system shall display an availability calendar showing booked slots in red and available slots in green.
+FR-04	The system shall provide a reservation form requiring: school name and contact person, date and time (start–end), purpose of use, estimated number of attendees, and equipment needed.
+FR-05	The system shall validate that all required fields are filled and shall reject past dates.
+FR-06	The system shall detect and warn when the requested time slot overlaps an existing booking.
+FR-07	The system shall let users view their reservations with color-coded status: Pending, Approved, or Rejected.
+FR-08	The system shall let the LGU admin view all bookings, and approve or reject requests.
+FR-09	The system shall display the reservation guidelines and requirements (one-week advance filing, official request letter, LGU approval, possible fees).
+FR-10	The system shall provide consistent navigation between all pages.
+
+2.5 Non-Functional Requirements
+Category	Requirement
+Usability	Simple, consistent interface that school representatives can use without training.
+Responsiveness	Layouts adapt to desktop and mobile screens using Flexbox, Grid, and media queries.
+Accessibility	Semantic HTML, labeled form fields, readable contrast, and status shown by text as well as color.
+Performance	Pages load quickly because the prototype runs entirely in the browser.
+Reliability	Conflict detection and validation behave consistently with every submission.
+Maintainability	Organized file structure with separate HTML, CSS, and JavaScript files.
+Security (prototype level)	Role-based views separate user and admin functions; stronger authentication is planned for Finals.
+Compatibility	Works on current versions of common browsers. [TO CONFIRM: list the browsers you tested.]
+
+2.6 System Workflow or Flowchart
+Reservation workflow
+1.	User opens the system and registers or logs in.
+2.	The system identifies the role and school, and opens the Home page.
+3.	User opens the Availability Calendar and checks free (green) and booked (red) dates.
+4.	User opens the Reservation Form and fills in school and contact person, date and time, purpose, attendees, and equipment.
+5.	The system validates the form. If a field is empty or the date is in the past, an error message is shown and the user corrects it.
+6.	The system checks for conflicts. If the slot is already taken, a warning is shown and the user chooses another time.
+7.	If valid and conflict-free, the request is saved with the status Pending. [TO CONFIRM: whether coordinator endorsement happens in the system before the admin sees the request.]
+8.	The LGU admin opens the Admin Calendar and Panel and reviews the request.
+9.	The admin approves or rejects it. The status changes to Approved or Rejected, and an approved booking turns its slot red on the calendar.
+10.	The user opens My Reservations and sees the updated status.
+11.	For approved bookings, the school submits the official request letter and settles any applicable fees with the LGU, as described in the Guidelines.
+The following System Flowchart Diagram shows how a user logs in, checks availability, submits a validated and conflict-free reservation request, and how the LGU admin approves or rejects it until the status is shown in My Reservations.
+ 
+Figure 2.1. System Flowchart Diagram
+2.7 Wireframes and UI Mockups
+The interface has seven pages, connected by one shared navigation bar.
+#	Page	Layout description
+1	Login / Registration	Centered card with email and password fields, a register option, and role/school selection.
+2	Home / About the Hall	Header banner, photo section, capacity and facility details, and buttons to check availability or reserve.
+3	Availability Calendar	Monthly calendar grid with a red/green legend, and details of the selected date.
+4	Reservation Form	Single-column form with the five required fields, inline error messages, and a submit button.
+5	My Reservations	List or table of the user's requests with color-coded status badges.
+6	Admin Calendar & Panel	Calendar of all bookings plus a request table with approve and reject buttons.
+7	Guidelines & Requirements	Sections for advance filing, request letter, approval, and fees.
+
+[Insert wireframe or screenshot of each page here: Figures 2.2 to 2.8.] [TO CONFIRM: did you sketch wireframes before coding? If yes, include the sketches here; if not, use screenshots of the built pages and label them as UI mockups.]
+2.8 Frontend Application Architecture
+The Midterm prototype is a multi-page application built with plain web technologies and no backend server.
+•	Presentation layer (HTML and CSS): semantic HTML pages styled with shared CSS, using Flexbox and Grid for layout and media queries for responsiveness.
+•	Logic layer (JavaScript ES6+): modules or scripts for the calendar, form validation, conflict detection, and status display, using DOM manipulation and event handling.
+•	Data layer (localStorage): user accounts and reservation records are stored as JSON in the browser. [TO CONFIRM: the actual localStorage key names, for example the keys for users and reservations.]
+•	Role handling: after login, the user's role decides which pages and actions are shown (for example, the admin panel is only for the LGU admin).
+Planned Finals architecture: the same system will be rebuilt with React, TypeScript, and Vite, with reusable components, routing, Firebase Authentication, and Firebase Cloud Firestore replacing localStorage, and deployment on Vercel.
+The following System Architecture Diagram shows the users, the client browser layers, the browser storage, and the technologies planned for the Finals phase.
+ 
+Figure 2.9. System Architecture Diagram
+CHAPTER 3 – INITIAL FRONTEND DEVELOPMENT
+3.1 Technologies Used
+Technology	Purpose in the Midterm prototype
+HTML5	Semantic page structure (header, nav, main, section, footer, form elements)
+CSS3	Styling, consistent theme, Flexbox and Grid layouts, media queries for responsiveness
+JavaScript ES6+	Calendar rendering, form validation, conflict detection, status display, DOM manipulation, and event handling
+localStorage (Web Storage API)	Temporary storage of user accounts and reservation data in the browser
+Git and GitHub	Version control and group collaboration. [TO CONFIRM: repository link]
+Code editor and browser	[TO CONFIRM: for example VS Code, Chrome DevTools]
+Other tools	[TO CONFIRM: fonts, icon sets, design tool such as Figma or Canva, or write "none"]
+
+The Finals phase will add React, TypeScript, Vite, Firebase Cloud Firestore, Firebase Authentication, and Vercel, as required by the project guidelines.
+3.2 Project Folder Structure
+[TO CONFIRM: replace with your actual structure. Example layout to adjust:]
+bulan-hall-reservation/
+├── index.html            (Home / About the Hall)
+├── login.html            (Login / Registration)
+├── calendar.html         (Availability Calendar)
+├── reserve.html          (Reservation Form)
+├── my-reservations.html  (My Reservations)
+├── admin.html            (Admin Calendar & Panel)
+├── guidelines.html       (Guidelines & Requirements)
+├── css/
+│   └── style.css
+├── js/
+│   ├── auth.js
+│   ├── calendar.js
+│   ├── reservation.js
+│   └── admin.js
+└── images/
+The structure separates pages, styles, scripts, and images so that each file has one clear responsibility and members can work on different files without conflicts.
+3.3 User Interface Development
+All seven planned pages have been built and are connected through one consistent navigation bar.
+1.	Login / Registration Page: lets users create an account and log in. The system records the user's role and school so later requests are tied to them.
+2.	Home / About the Hall: presents information about the hall, photos, and its capacity. [TO CONFIRM: capacity, photos used, and equipment listed]
+3.	Availability Calendar: shows booked slots in red and available slots in green.
+4.	Reservation Form: collects school name and contact person, date and time (start–end), purpose of use, estimated attendees, and equipment needed (for example stage, sound system, chairs).
+5.	My Reservations: lists the user's requests with color-coded status: Pending, Approved, or Rejected.
+6.	Admin Calendar & Panel: lets the LGU admin see all bookings and approve or reject requests.
+7.	Guidelines & Requirements: explains the one-week advance filing rule, the official request letter, LGU approval, and possible fees.
+Design approach. The proponents kept one consistent look across all pages: the same navigation bar, color scheme, typography, buttons, and form styles. [TO CONFIRM: your main colors and fonts, and one sentence on why you chose them.] Red and green on the calendar are paired with text labels so the meaning does not depend on color alone.
+3.4 React Component Architecture (Finals)
+To be completed in the Finals phase. The planned approach is to convert repeated interface parts into reusable React components (for example Navbar, CalendarGrid, ReservationForm, StatusBadge, ReservationCard, and AdminRequestTable) written in TypeScript, using props, useState, and useEffect.
+3.5 Forms, Navigation, and State Management
+Forms and validation. The reservation form and the login/registration form check input before it is accepted. The system verifies that all required fields are filled, prevents past dates, and shows an error message next to the field that needs correction. [TO CONFIRM: other rules you coded, such as end time later than start time, attendee count must be a positive number, or the one-week advance rule.]
+Conflict detection. Before a request is saved, the system compares the requested date and time against existing bookings. If the same time slot is already taken, it shows a warning and does not save the request. [TO CONFIRM: whether Pending requests also block the slot, or only Approved ones.]
+Status display. Each reservation shows a color-coded status badge for Pending, Approved, or Rejected. [TO CONFIRM: the colors used.]
+Navigation. A shared navigation bar links all pages, and the links shown depend on whether the user is logged out, a regular user, or the admin. [TO CONFIRM: exact behavior.]
+State management. In the Midterm version, state is kept in JavaScript variables and saved to localStorage so that data remains after the page is refreshed. Each page reads from localStorage when it loads and updates the page through DOM manipulation.
+3.6 Firebase Cloud Firestore Integration (Finals)
+To be completed in the Finals phase. Firebase is not yet integrated in the Midterm version, as permitted by the guidelines. Planned collections include users, reservations, and equipment, with Firestore Security Rules and Firebase Authentication.
+3.7 CRUD Operations (Finals)
+To be completed in the Finals phase. In the Midterm prototype, the following data operations already exist with localStorage:
+Operation	Midterm prototype behavior
+Create	Register a user; submit a reservation request
+Read	View the calendar, My Reservations, and the admin list
+Update	Admin changes status to Approved or Rejected
+Delete	[TO CONFIRM: whether a user can cancel a pending request; if not, write "planned for Finals"]
+
+3.8 Responsive Design Implementation
+The layouts use Flexbox and Grid so that content rearranges according to screen width, with media queries adjusting navigation, the calendar, tables, and forms for mobile screens. [TO CONFIRM: your breakpoints, for example 768px and 480px, and what changes at each, such as navbar collapsing or tables scrolling.]
+3.9 GitHub Collaboration and Vercel Deployment (Finals)
+The group uses a shared GitHub repository. [TO CONFIRM: repository link and how the group divided commits.] Deployment through Vercel will be completed in the Finals phase.
+CHAPTER 4 – INITIAL TESTING AND EVALUATION
+This chapter records the tests performed on the Midterm prototype. The Result columns must be filled in with your actual outcomes. The paper must reflect what was really tested, so mark a failed test as Fail and list it in Section 4.6 instead of leaving it out.
+Test environment: [TO CONFIRM: devices, screen sizes, operating systems, and browsers used, for example a laptop with Chrome, an Android phone with Chrome.] Testers: [TO CONFIRM: names of group members who tested, and any outside testers such as classmates, school representatives, or LGU staff.]
+4.1 Functional Testing
+No.	Feature	Test steps	Expected result	Result
+F-01	Registration and login	Create an account, log out, and log in again	Account is saved and user reaches the correct page	[Pass/Fail]
+F-02	Navigation	Click each navigation link	Each link opens the correct page	[Pass/Fail]
+F-03	Availability calendar	Open the calendar with an existing booking	Booked slots appear red; free slots appear green	[Pass/Fail]
+F-04	Submit reservation	Submit a valid request	Request is saved as Pending and appears in My Reservations	[Pass/Fail]
+F-05	Conflict detection	Request a slot that is already booked	Warning is shown; request is not saved	[Pass/Fail]
+F-06	Status display	View requests with each status	Pending, Approved, and Rejected show different colors	[Pass/Fail]
+F-07	Admin approve	Approve a pending request as admin	Status changes to Approved; calendar updates	[Pass/Fail]
+F-08	Admin reject	Reject a pending request as admin	Status changes to Rejected; slot stays free	[Pass/Fail]
+F-09	Role access	Open the admin page as a regular user	Access is blocked or redirected	[Pass/Fail]
+F-10	Data persistence	Refresh the browser after saving data	Data is still there	[Pass/Fail]
+
+4.2 Form Validation Testing
+No.	Test input	Expected result	Result
+V-01	Submit the form with all fields empty	Error messages for every required field	[Pass/Fail]
+V-02	Leave one required field empty	Error message for that field only	[Pass/Fail]
+V-03	Choose a past date	Date is rejected with a message	[Pass/Fail]
+V-04	End time earlier than start time	[TO CONFIRM: expected behavior]	[Pass/Fail]
+V-05	Zero or negative attendees	[TO CONFIRM: expected behavior]	[Pass/Fail]
+V-06	Date less than one week ahead	[TO CONFIRM: warned or rejected, or not yet implemented]	[Pass/Fail]
+V-07	Login with wrong password	Error message; no access	[Pass/Fail]
+V-08	Fully valid input	Form submits and shows a success message	[Pass/Fail]
+
+4.3 Responsive Design Testing
+Screen	Pages tested	Observation	Result
+Desktop (about 1366px)	All seven	[TO CONFIRM]	[Pass/Fail]
+Tablet (about 768px)	All seven	[TO CONFIRM]	[Pass/Fail]
+Mobile (about 375px)	All seven	[TO CONFIRM]	[Pass/Fail]
+
+4.4 Firebase CRUD Testing (Finals)
+To be completed in the Finals phase.
+4.5 Deployment Testing (Finals)
+To be completed in the Finals phase.
+4.6 Testing Results and Identified Issues
+Summary of results: [TO CONFIRM: number of tests passed out of total.]
+No.	Issue found	Page	Severity	Status
+1	[Describe a real issue, even a small one]	[Page]	[Low/Medium/High]	[Fixed / To fix in Finals]
+2	[Describe]	[Page]	[Severity]	[Status]
+
+Known limitations found during testing (these follow from the design and are accurate for the Midterm version):
+•	Data lives in localStorage, so a booking made on one device does not appear on another. This means double booking can still happen across different computers until Firestore is added.
+•	Anyone with browser access could edit localStorage, so the prototype is not secure for real use.
+User feedback: [TO CONFIRM: summarize any feedback from classmates, school representatives, or LGU staff who tried the prototype. If none, state that user testing is planned for Finals.]
+CHAPTER 5 – PLANNED ENHANCEMENTS AND RECOMMENDATIONS
+5.1 Summary of Accomplishments
+For the Midterm phase, the proponents:
+1.	Interviewed 2 LGU staff and 6 student leaders and school representatives (November 22–25, 2026) and observed the existing reservation process.
+2.	Identified four main problems: double booking, lost forms, unclear availability, and slow response.
+3.	Defined the users, functional requirements, and non-functional requirements of the system.
+4.	Built a working frontend prototype with seven interconnected pages using HTML, CSS, and JavaScript.
+5.	Implemented four JavaScript features: availability calendar, form validation, conflict detection, and status display.
+6.	Stored accounts and reservations in localStorage so the prototype works without a server.
+7.	Tested the prototype's main functions and documented the results.
+This meets the Midterm minimums of at least five pages, a consistent navigation system, responsive layouts, at least three JavaScript features, and at least one validated form.
+5.2 Project Limitations
+•	Data is stored only in the user's browser and is not shared between users or devices.
+•	Accounts are not securely authenticated.
+•	The official request letter cannot be uploaded and fees cannot be paid or computed in the system.
+•	No automatic notifications are sent to users.
+•	The system is not publicly hosted.
+•	Only one facility, the Bulan Community Multi-Purpose Hall, is covered.
+5.3 Conclusions
+The prototype shows that a simple web-based system can address the main problems of the current walk-in, paper-based process. A shared availability calendar removes the need to visit the office just to check dates, conflict detection reduces the chance of double booking, and status tracking lets schools follow their requests without repeated follow-ups. The prototype is limited by browser-only storage, but it gives the proponents a working base for the Finals phase and gives the LGU a concrete picture of what an online process could look like. [TO CONFIRM: add one sentence reflecting on what the group learned while building it.]
+5.4 Recommendations for Future Improvements
+Planned for Finals (required by the guidelines)
+1.	Rebuild the system with React, TypeScript, and Vite, using at least six reusable components, routing, and controlled forms.
+2.	Replace localStorage with Firebase Cloud Firestore and implement full Create, Read, Update, and Delete operations with Firestore Security Rules.
+3.	Add Firebase Authentication for secure login and role-based access.
+4.	Add loading, success, and error states, and improve accessibility and responsiveness for desktop, tablet, and mobile.
+5.	Maintain the project on GitHub with meaningful commits and a README, and deploy through Vercel.
+Possible additional enhancements [TO CONFIRM: keep only what your group truly plans to do]
+•	Coordinator endorsement step inside the system before the LGU admin reviews a request.
+•	Upload of the official request letter, and fee computation based on event type.
+•	Email or SMS notifications when a request is approved or rejected.
+•	Equipment checklist with availability, such as the number of chairs.
+•	Cancellation or rescheduling of pending requests.
+•	Printable reservation slip or confirmation for approved bookings.
+•	Admin reports, such as bookings per month or per school.
+Recommendation to the LGU: pilot the system with a few schools alongside the paper process, then gather feedback before fully switching over.
+APPENDICES
+Appendix A — System Screenshots
+[Insert a screenshot and caption for each page: Login/Registration, Home, Availability Calendar, Reservation Form (with an error message shown), Conflict warning, My Reservations (all three statuses), Admin Panel, Guidelines. Include one mobile view.]
+Appendix B — Selected Code Snippets
+[Insert short snippets, about 10 to 25 lines each, from your actual code with a one-line explanation: (1) the conflict detection function, (2) the form validation function, (3) the calendar rendering function, (4) the status badge function.]
+Appendix C — Firebase Data Structure (Finals)
+To be added in the Finals phase.
+Appendix D — GitHub Repository Link
+[TO CONFIRM: paste repository URL]
+Appendix E — Vercel Deployment Link (Finals)
+To be added in the Finals phase.
+Appendix F — Individual Member Contributions
+The guidelines prohibit fabricated contributions, so please edit this table to reflect the real work each member did.
+Member	Role	Contributions
+Kyle Brian Hicap	Project Leader / System Analyst	Led the project, defined the problem, scope, requirements, and workflows. [TO CONFIRM: add specifics such as who led the interviews and which parts of the system he worked on]
+Mykaela Gordola	Technical Writer	Prepared and maintained the project paper, diagrams, and documentation, and recorded testing. [TO CONFIRM]
+Paulene Mae Giba	Frontend Developer 1 (UI)	Designed and built the user interface. [TO CONFIRM: list the pages and CSS files she worked on]
+Harlene Garlan	Frontend Developer 2 (JS/Logic)	Built the JavaScript logic. [TO CONFIRM: list the features she worked on, such as the calendar, validation, and conflict detection]
+
+
