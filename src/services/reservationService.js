@@ -1,7 +1,7 @@
 /**
  * reservationService.js
  * Cloud Firestore real-time listeners, reservation queries, conflict detection,
- * atomic reservation creation/status updates/endorsements, and demo sample seeding.
+ * atomic reservation creation, status updates, and endorsements.
  */
 
 import {
@@ -14,7 +14,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { DEFAULT_FACILITIES_DATA, RESERVATION_STATUS, USER_ROLES } from '../config/constants.js';
+import { RESERVATION_STATUS, USER_ROLES } from '../config/constants.js';
 import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   OperationType,
@@ -23,7 +23,6 @@ import {
   handleFirestoreError,
 } from '../config/firebase.js';
 import {
-  addDaysToDateStr,
   doTimeRangesOverlap,
   formatTime12h,
   getTodayDateStr,
@@ -398,145 +397,5 @@ export async function endorseReservation(reservationId, coordinatorUser) {
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `reservations/${reservationId}`);
     return { ok: false, error: 'Failed to endorse reservation.' };
-  }
-}
-
-export async function seedSampleDemoData(adminUser) {
-  if (!auth.currentUser || !adminUser || adminUser.role !== USER_ROLES.ADMIN) {
-    return { ok: false, error: 'Only an LGU Admin can seed sample records.' };
-  }
-
-  const today = getTodayDateStr();
-  const dateMorningAfternoon = addDaysToDateStr(today, 9);
-  const datePending = addDaysToDateStr(today, 12);
-  const dateApproved2 = addDaysToDateStr(today, 16);
-  const dateRejected = addDaysToDateStr(today, 19);
-
-  const samples = [
-    {
-      id: 'RES-DEMO-0001',
-      userId: auth.currentUser.uid,
-      schoolName: 'Bulan National High School',
-      contactPerson: 'Maria Clara Santos',
-      contactNumber: '09184123301',
-      reservationDate: dateMorningAfternoon,
-      startTime: '08:00',
-      endTime: '11:30',
-      eventPurpose: 'District Youth Leadership & Brigada Eskwela Orientation (Sample)',
-      estimatedAttendees: 180,
-      equipmentNeeded: ['Stage', 'Sound System', 'Chairs'],
-      submissionDate: addDaysToDateStr(today, -3),
-      status: RESERVATION_STATUS.APPROVED,
-      coordinatorEndorsed: true,
-      endorsedBy: 'Elena R. Reyes',
-      endorsedDate: addDaysToDateStr(today, -2),
-      adminRemarks: 'Sample approved morning slot. Official letter noted.',
-    },
-    {
-      id: 'RES-DEMO-0002',
-      userId: auth.currentUser.uid,
-      schoolName: 'Bulan South Central School',
-      contactPerson: 'Juan Paolo Dela Cruz',
-      contactNumber: '09206617712',
-      reservationDate: dateMorningAfternoon,
-      startTime: '13:30',
-      endTime: '16:30',
-      eventPurpose: 'Inter-School Science Quiz Bee Finals (Sample)',
-      estimatedAttendees: 140,
-      equipmentNeeded: ['Stage', 'Sound System', 'Chairs', 'Tables'],
-      submissionDate: addDaysToDateStr(today, -2),
-      status: RESERVATION_STATUS.APPROVED,
-      coordinatorEndorsed: false,
-      endorsedBy: '',
-      endorsedDate: '',
-      adminRemarks: 'Sample approved afternoon slot (non-overlapping with morning schedule).',
-    },
-    {
-      id: 'RES-DEMO-0003',
-      userId: auth.currentUser.uid,
-      schoolName: 'Bulan National High School',
-      contactPerson: 'Maria Clara Santos',
-      contactNumber: '09184123301',
-      reservationDate: datePending,
-      startTime: '09:00',
-      endTime: '15:00',
-      eventPurpose: 'Senior High School Career Guidance Seminar (Sample)',
-      estimatedAttendees: 220,
-      equipmentNeeded: ['Stage', 'Sound System', 'Chairs', 'Podium / Lectern'],
-      submissionDate: today,
-      status: RESERVATION_STATUS.PENDING,
-      coordinatorEndorsed: false,
-      endorsedBy: '',
-      endorsedDate: '',
-      adminRemarks: '',
-    },
-    {
-      id: 'RES-DEMO-0004',
-      userId: auth.currentUser.uid,
-      schoolName: 'Bulan South Central School',
-      contactPerson: 'Juan Paolo Dela Cruz',
-      contactNumber: '09206617712',
-      reservationDate: dateApproved2,
-      startTime: '08:30',
-      endTime: '12:00',
-      eventPurpose: 'Municipal Reading Month Culminating Program (Sample)',
-      estimatedAttendees: 160,
-      equipmentNeeded: ['Stage', 'Sound System', 'Chairs'],
-      submissionDate: addDaysToDateStr(today, -1),
-      status: RESERVATION_STATUS.APPROVED,
-      coordinatorEndorsed: true,
-      endorsedBy: 'School Head Coordinator',
-      endorsedDate: today,
-      adminRemarks: 'Sample approved booking.',
-    },
-    {
-      id: 'RES-DEMO-0005',
-      userId: auth.currentUser.uid,
-      schoolName: 'Bulan National High School',
-      contactPerson: 'Maria Clara Santos',
-      contactNumber: '09184123301',
-      reservationDate: dateRejected,
-      startTime: '18:00',
-      endTime: '21:00',
-      eventPurpose: 'Late-Evening Student Organization Practice (Sample)',
-      estimatedAttendees: 90,
-      equipmentNeeded: ['Sound System'],
-      submissionDate: addDaysToDateStr(today, -4),
-      status: RESERVATION_STATUS.REJECTED,
-      coordinatorEndorsed: false,
-      endorsedBy: '',
-      endorsedDate: '',
-      adminRemarks: 'Sample rejected entry: Requested time exceeds regular school curfew hours.',
-    },
-  ];
-
-  const batch = writeBatch(db);
-  const nowTs = serverTimestamp();
-
-  for (const item of samples) {
-    batch.set(doc(db, 'reservations', item.id), {
-      ...item,
-      createdAt: nowTs,
-      updatedAt: nowTs,
-    });
-    const { contactPerson: _cp, contactNumber: _cn, adminRemarks: _ar, ...publicFields } = item;
-    batch.set(doc(db, 'publicSchedule', item.id), {
-      ...publicFields,
-      createdAt: nowTs,
-      updatedAt: nowTs,
-    });
-  }
-
-  batch.set(doc(db, 'facilities', 'hall_info'), {
-    ...DEFAULT_FACILITIES_DATA,
-    updatedAt: nowTs,
-  });
-
-  try {
-    await batch.commit();
-    return { ok: true };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'reservations/seed');
-    return { ok: false, error: 'Failed to seed sample reservations.' };
   }
 }

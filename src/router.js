@@ -36,7 +36,7 @@ import {
 } from './services/authService.js';
 import { initScrollReveals } from './utils/dom.js';
 
-export const PAGE_LABELS = {
+const PAGE_LABELS = {
   landing: 'Overview',
   auth: 'Sign In',
   calendar: 'Availability',
@@ -85,7 +85,7 @@ const ROLE_ROUTES = {
   ],
 };
 
-export function getDefaultRouteForRole(role) {
+function getDefaultRouteForRole(role) {
   if (role === USER_ROLES.ADMIN) return 'admin-dashboard';
   if (role === USER_ROLES.COORDINATOR) return 'coordinator-home';
   return 'student-home';

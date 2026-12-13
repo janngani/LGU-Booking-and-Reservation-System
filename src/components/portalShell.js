@@ -7,7 +7,7 @@
 import { USER_ROLES } from '../config/constants.js';
 import { escapeHtml } from '../utils/dom.js';
 
-export function getPortalConfigForRole(role) {
+function getPortalConfigForRole(role) {
   if (role === USER_ROLES.ADMIN) {
     return {
       portalName: 'LGU Admin Portal',

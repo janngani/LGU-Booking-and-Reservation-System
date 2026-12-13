@@ -6,7 +6,7 @@
 
 import { RESERVATION_STATUS, USER_ROLES } from '../config/constants.js';
 import { addDaysToDateStr, getTodayDateStr } from '../utils/date.js';
-import { getAppState, notifyStateChange } from './state.js';
+import { getAppState } from './state.js';
 
 export const DEMO_STORAGE_KEYS = {
   SESSION: 'bulan_demo_session_v1',
@@ -61,7 +61,7 @@ export const DEMO_USERS = [
   },
 ];
 
-export function buildDemoSampleReservations() {
+function buildDemoSampleReservations() {
   const today = getTodayDateStr();
   const dateMorningAfternoon = addDaysToDateStr(today, 9);
   const datePending = addDaysToDateStr(today, 12);
@@ -257,18 +257,6 @@ export function saveDemoReservations(list) {
   } catch {
     // ignore storage quota errors
   }
-}
-
-export function resetDemoData() {
-  const seed = buildDemoSampleReservations();
-  saveDemoReservations(seed);
-  try {
-    localStorage.removeItem(DEMO_STORAGE_KEYS.SESSION);
-    localStorage.removeItem(DEMO_STORAGE_KEYS.REGISTERED_USERS);
-  } catch {
-    // ignore
-  }
-  notifyStateChange();
 }
 
 export function isDemoModeActive() {
