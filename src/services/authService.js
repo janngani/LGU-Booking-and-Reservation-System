@@ -69,27 +69,50 @@ export function getCurrentUser() {
   return getAppState().currentUserProfile || getDemoSessionUser();
 }
 
+const pendingProfileLoads = new Map();
+let interactiveGoogleAuthDepth = 0;
+
+export function isInteractiveAuthInProgress() {
+  return interactiveGoogleAuthDepth > 0;
+}
+
 async function loadUserProfile(fbUser) {
-  const userPath = `users/${fbUser.uid}`;
-  try {
-    const snap = await getDoc(doc(db, 'users', fbUser.uid));
-    if (snap.exists()) {
-      const data = snap.data();
-      return {
-        id: data.uid || fbUser.uid,
-        uid: data.uid || fbUser.uid,
-        fullName: data.fullName,
-        email: data.email,
-        contactNumber: data.contactNumber,
-        schoolName: data.schoolName,
-        role: data.role,
-      };
-    }
-    return null;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, userPath);
-    return null;
+  const existingProfile = getAppState().currentUserProfile;
+  if (existingProfile && existingProfile.uid === fbUser.uid) {
+    return existingProfile;
   }
+
+  if (pendingProfileLoads.has(fbUser.uid)) {
+    return pendingProfileLoads.get(fbUser.uid);
+  }
+
+  const userPath = `users/${fbUser.uid}`;
+  const loadPromise = (async () => {
+    try {
+      const snap = await getDoc(doc(db, 'users', fbUser.uid));
+      if (snap.exists()) {
+        const data = snap.data();
+        return {
+          id: data.uid || fbUser.uid,
+          uid: data.uid || fbUser.uid,
+          fullName: data.fullName,
+          email: data.email,
+          contactNumber: data.contactNumber,
+          schoolName: data.schoolName,
+          role: data.role,
+        };
+      }
+      return null;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, userPath);
+      return null;
+    } finally {
+      pendingProfileLoads.delete(fbUser.uid);
+    }
+  })();
+
+  pendingProfileLoads.set(fbUser.uid, loadPromise);
+  return loadPromise;
 }
 
 export function initializeAuthAndStorage() {
@@ -98,6 +121,10 @@ export function initializeAuthAndStorage() {
 
   onAuthStateChanged(auth, async (fbUser) => {
     setAppState({ currentFirebaseUser: fbUser });
+    if (interactiveGoogleAuthDepth > 0) {
+      return;
+    }
+
     if (!fbUser) {
       setAppState({
         currentUserProfile: null,
@@ -144,11 +171,17 @@ export function initializeAuthAndStorage() {
 
 function mapAuthError(err) {
   const code = err?.code || '';
-  if (code === 'auth/popup-closed-by-user') {
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
     return 'Sign-in window was closed before completing login.';
   }
   if (code === 'auth/popup-blocked') {
     return 'Sign-in popup was blocked by your browser. Please allow popups and try again.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return 'This domain is not authorized in Firebase Authentication → Settings → Authorized domains.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Network error while connecting to Google Sign-In. Check your connection and try again.';
   }
   if (code === 'auth/operation-not-allowed') {
     return 'Email sign-in is currently unavailable. Please continue with Google above.';
@@ -170,6 +203,7 @@ function mapAuthError(err) {
 }
 
 export async function loginWithGoogle() {
+  interactiveGoogleAuthDepth += 1;
   try {
     localStorage.removeItem(DEMO_STORAGE_KEYS.SESSION);
   } catch {
@@ -178,7 +212,7 @@ export async function loginWithGoogle() {
   try {
     const cred = await signInWithPopup(auth, googleProvider);
     const fbUser = cred.user;
-    setAppState({ currentFirebaseUser: fbUser });
+    setAppState({ currentFirebaseUser: fbUser, authInitialized: true });
 
     if (!fbUser.emailVerified) {
       setAppState({ needsEmailVerification: true });
@@ -200,6 +234,8 @@ export async function loginWithGoogle() {
     return { ok: true, needsProfile: true };
   } catch (err) {
     return { ok: false, error: mapAuthError(err) };
+  } finally {
+    interactiveGoogleAuthDepth = Math.max(0, interactiveGoogleAuthDepth - 1);
   }
 }
 

@@ -840,12 +840,17 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       render();
     });
 
-    container.querySelector('#btn-google-signin')?.addEventListener('click', async () => {
+    container.querySelector('#btn-google-signin')?.addEventListener('click', async (e) => {
+      if (isBusy) return;
       isBusy = true;
       errorMessage = '';
       successMessage = '';
       fieldErrors = {};
-      render();
+
+      const googleBtn = e.currentTarget;
+      googleBtn.disabled = true;
+      const labelSpan = googleBtn.querySelector('span');
+      if (labelSpan) labelSpan.textContent = 'Connecting...';
 
       const res = await loginWithGoogle();
       isBusy = false;
