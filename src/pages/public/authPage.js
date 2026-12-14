@@ -853,6 +853,9 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       if (labelSpan) labelSpan.textContent = 'Connecting...';
 
       const res = await loginWithGoogle();
+      if (res.redirecting) {
+        return;
+      }
       isBusy = false;
 
       if (!res.ok) {

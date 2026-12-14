@@ -12,15 +12,19 @@ import {
   auth,
   createUserWithEmailAndPassword,
   db,
+  getRedirectResult,
   googleProvider,
   handleFirestoreError,
+  isPopupResolverReady,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
+  warmAuthPopupResolver,
 } from '../config/firebase.js';
 import { clampStr } from '../utils/dom.js';
 import { isValidEmail, isValidPhone11, normalizePhoneDigits11 } from '../utils/validation.js';
@@ -118,6 +122,10 @@ async function loadUserProfile(fbUser) {
 export function initializeAuthAndStorage() {
   startFacilitiesListener();
   startPublicSlotsListener();
+  warmAuthPopupResolver();
+  getRedirectResult(auth).catch((err) => {
+    console.warn('Redirect sign-in notice:', err?.code || err?.message || err);
+  });
 
   onAuthStateChanged(auth, async (fbUser) => {
     setAppState({ currentFirebaseUser: fbUser });
@@ -202,6 +210,14 @@ function mapAuthError(err) {
   return err?.message || 'Authentication failed. Please try again.';
 }
 
+function isEmbeddedIframe() {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 export async function loginWithGoogle() {
   interactiveGoogleAuthDepth += 1;
   try {
@@ -210,6 +226,25 @@ export async function loginWithGoogle() {
     // ignore
   }
   try {
+    if (!isPopupResolverReady()) {
+      const warmed = await Promise.race([
+        warmAuthPopupResolver(),
+        new Promise((resolve) => setTimeout(() => resolve('timeout'), 4500)),
+      ]);
+
+      if (warmed !== true) {
+        if (!isEmbeddedIframe()) {
+          await signInWithRedirect(auth, googleProvider);
+          return { ok: true, redirecting: true };
+        }
+        return {
+          ok: false,
+          error:
+            'Google Sign-In popup could not load inside this embedded view. Open the site in a new browser tab or allow third-party cookies/popups.',
+        };
+      }
+    }
+
     const cred = await signInWithPopup(auth, googleProvider);
     const fbUser = cred.user;
     setAppState({ currentFirebaseUser: fbUser, authInitialized: true });
@@ -233,6 +268,20 @@ export async function loginWithGoogle() {
     notifyStateChange();
     return { ok: true, needsProfile: true };
   } catch (err) {
+    const code = err?.code || '';
+    if (
+      !isEmbeddedIframe() &&
+      (code === 'auth/popup-blocked' ||
+        code === 'auth/web-storage-unsupported' ||
+        code === 'auth/network-request-failed')
+    ) {
+      try {
+        await signInWithRedirect(auth, googleProvider);
+        return { ok: true, redirecting: true };
+      } catch (redirectErr) {
+        return { ok: false, error: mapAuthError(redirectErr) };
+      }
+    }
     return { ok: false, error: mapAuthError(err) };
   } finally {
     interactiveGoogleAuthDepth = Math.max(0, interactiveGoogleAuthDepth - 1);

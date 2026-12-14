@@ -10,11 +10,13 @@ import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   getAuth,
+  getRedirectResult,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
 } from 'firebase/auth';
@@ -29,6 +31,36 @@ export const auth = getAuth(app);
 
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+let popupResolverReady = false;
+let popupResolverWarmupPromise = null;
+
+export function isPopupResolverReady() {
+  return popupResolverReady;
+}
+
+export function warmAuthPopupResolver() {
+  if (popupResolverReady) return Promise.resolve(true);
+  if (!popupResolverWarmupPromise) {
+    const resolver = auth?._popupRedirectResolver;
+    if (resolver && typeof resolver._initialize === 'function') {
+      popupResolverWarmupPromise = Promise.resolve(resolver._initialize(auth))
+        .then(() => {
+          popupResolverReady = true;
+          return true;
+        })
+        .catch(() => {
+          popupResolverWarmupPromise = null;
+          return false;
+        });
+    } else {
+      return Promise.resolve(false);
+    }
+  }
+  return popupResolverWarmupPromise;
+}
+
+warmAuthPopupResolver();
 
 export const OperationType = Object.freeze({
   CREATE: 'create',
@@ -75,11 +107,13 @@ testConnection();
 
 export {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
 };
