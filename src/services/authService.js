@@ -232,13 +232,13 @@ function clearOriginValidationCache() {
 async function startRedirectSignIn() {
   const result = await Promise.race([
     signInWithRedirect(auth, googleProvider).then(() => 'started'),
-    new Promise((resolve) => setTimeout(() => resolve('timeout'), 8000)),
+    new Promise((resolve) => setTimeout(() => resolve('timeout'), 6000)),
   ]);
   if (result === 'timeout') {
     return {
       ok: false,
       error:
-        'Could not redirect to Google Sign-In. Please refresh the page and check your network or browser privacy settings.',
+        'Could not redirect to Google Sign-In. Please allow popups or third-party cookies for this site, check your network, or sign in with Email & Password below.',
     };
   }
   return { ok: true, redirecting: true };
@@ -255,14 +255,15 @@ export async function loginWithGoogle() {
 
   try {
     if (!isPopupResolverReady()) {
-      if (!isEmbeddedIframe()) {
-        return await startRedirectSignIn();
-      }
+      const warmupTimeoutMs = isEmbeddedIframe() ? 4500 : 2500;
       const warmed = await Promise.race([
         warmAuthPopupResolver(),
-        new Promise((resolve) => setTimeout(() => resolve('timeout'), 4500)),
+        new Promise((resolve) => setTimeout(() => resolve('timeout'), warmupTimeoutMs)),
       ]);
       if (warmed !== true) {
+        if (!isEmbeddedIframe()) {
+          return await startRedirectSignIn();
+        }
         return {
           ok: false,
           error:
@@ -282,7 +283,20 @@ export async function loginWithGoogle() {
     }
 
     setAppState({ needsEmailVerification: false });
-    const profile = await loadUserProfile(fbUser);
+    const profile = await Promise.race([
+      loadUserProfile(fbUser),
+      new Promise((_, reject) =>
+        setTimeout(
+          () =>
+            reject(
+              new Error(
+                'Signed in to Google, but loading your profile timed out. Please try again.'
+              )
+            ),
+          10000
+        )
+      ),
+    ]);
     if (profile) {
       setAppState({ currentUserProfile: profile, needsProfileSetup: false });
       startPrivateReservationsListener(profile);

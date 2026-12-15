@@ -854,6 +854,14 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
 
       const res = await loginWithGoogle();
       if (res.redirecting) {
+        setTimeout(() => {
+          if (isBusy && container.isConnected) {
+            isBusy = false;
+            errorMessage =
+              'Google Sign-In redirect did not open. Please allow popups or third-party cookies for this site and try again.';
+            render();
+          }
+        }, 6500);
         return;
       }
       isBusy = false;
