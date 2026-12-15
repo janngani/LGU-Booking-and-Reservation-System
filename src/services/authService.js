@@ -218,6 +218,32 @@ function isEmbeddedIframe() {
   }
 }
 
+function clearOriginValidationCache() {
+  try {
+    const resolver = auth?._popupRedirectResolver;
+    if (resolver?.originValidationPromises && typeof auth?._key === 'function') {
+      delete resolver.originValidationPromises[auth._key()];
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function startRedirectSignIn() {
+  const result = await Promise.race([
+    signInWithRedirect(auth, googleProvider).then(() => 'started'),
+    new Promise((resolve) => setTimeout(() => resolve('timeout'), 8000)),
+  ]);
+  if (result === 'timeout') {
+    return {
+      ok: false,
+      error:
+        'Could not redirect to Google Sign-In. Please refresh the page and check your network or browser privacy settings.',
+    };
+  }
+  return { ok: true, redirecting: true };
+}
+
 export async function loginWithGoogle() {
   interactiveGoogleAuthDepth += 1;
   try {
@@ -225,18 +251,18 @@ export async function loginWithGoogle() {
   } catch {
     // ignore
   }
+  clearOriginValidationCache();
+
   try {
     if (!isPopupResolverReady()) {
+      if (!isEmbeddedIframe()) {
+        return await startRedirectSignIn();
+      }
       const warmed = await Promise.race([
         warmAuthPopupResolver(),
         new Promise((resolve) => setTimeout(() => resolve('timeout'), 4500)),
       ]);
-
       if (warmed !== true) {
-        if (!isEmbeddedIframe()) {
-          await signInWithRedirect(auth, googleProvider);
-          return { ok: true, redirecting: true };
-        }
         return {
           ok: false,
           error:
@@ -276,8 +302,7 @@ export async function loginWithGoogle() {
         code === 'auth/network-request-failed')
     ) {
       try {
-        await signInWithRedirect(auth, googleProvider);
-        return { ok: true, redirecting: true };
+        return await startRedirectSignIn();
       } catch (redirectErr) {
         return { ok: false, error: mapAuthError(redirectErr) };
       }
