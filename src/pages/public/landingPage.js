@@ -32,7 +32,7 @@ export function renderLandingPage(container, { currentUser, navigate }) {
   container.innerHTML = `
     <div class="landing-page">
       <header class="landing-topbar">
-        <a href="#landing" class="landing-brand" id="land-brand-link">Bulan Multi-Purpose Hall</a>
+        <a href="#landing" class="landing-brand" id="land-brand-link">LGUconnect</a>
 
         <nav class="landing-nav" aria-label="Landing Navigation">
           <a href="#land-amenities" class="landing-nav-link js-scroll-link" data-target="land-amenities">Amenities</a>
@@ -248,7 +248,7 @@ export function renderLandingPage(container, { currentUser, navigate }) {
       </main>
 
       <footer class="portal-footer">
-        <span>Bulan Community Multi-Purpose Hall · Municipality of Bulan, Sorsogon</span>
+        <span>LGUconnect · Bulan Community Multi-Purpose Hall · Municipality of Bulan, Sorsogon</span>
         <span>Official request letters &amp; fees are handled at the LGU Office.</span>
       </footer>
     </div>

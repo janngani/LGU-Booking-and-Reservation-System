@@ -23,7 +23,7 @@ import {
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'zekiamrazo@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAIL = 'janry.maligaso@sorsu.edu.ph';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);

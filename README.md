@@ -1,6 +1,6 @@
-# Bulan Community Multi-Purpose Hall Reservation System
+# LGUconnect
 
-Official reservation and venue scheduling portal for the **Bulan Community Multi-Purpose Hall** (Municipality of Bulan, Sorsogon). Built for public school representatives, school heads/coordinators, and LGU hall administrators to manage school event bookings, availability, and facility resources.
+**LGUconnect** is the official reservation and venue scheduling portal for the **Bulan Community Multi-Purpose Hall** (Municipality of Bulan, Sorsogon). Built for public school representatives, school heads/coordinators, and LGU hall administrators to manage school event bookings, availability, and facility resources.
 
 ## Features
 

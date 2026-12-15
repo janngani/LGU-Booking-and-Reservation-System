@@ -710,7 +710,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
     container.innerHTML = `
       <div class="auth-page page-enter">
         <header class="auth-header-bar">
-          <div class="auth-header-title">Bulan Multi-Purpose Hall</div>
+          <div class="auth-header-title">LGUconnect</div>
           ${
             navigate
               ? `<button type="button" id="auth-back-landing" class="btn btn-outline btn-sm">Home</button>`

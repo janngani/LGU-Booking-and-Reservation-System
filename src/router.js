@@ -188,7 +188,7 @@ export function createRouter(appRoot) {
     appRoot.innerHTML = `
       <div class="landing-page">
         <header class="landing-topbar">
-          <a href="#landing" class="landing-brand" id="guest-brand-link">Bulan Multi-Purpose Hall</a>
+          <a href="#landing" class="landing-brand" id="guest-brand-link">LGUconnect</a>
 
           <nav class="landing-nav" aria-label="Public Navigation">
             <button type="button" class="landing-nav-link js-guest-nav" data-route="landing">Home</button>
@@ -206,7 +206,7 @@ export function createRouter(appRoot) {
         <main id="guest-viewport" class="guest-workspace-main page-enter"></main>
 
         <footer class="portal-footer">
-          <span>Bulan Community Multi-Purpose Hall · Municipality of Bulan, Sorsogon</span>
+          <span>LGUconnect · Bulan Community Multi-Purpose Hall · Municipality of Bulan, Sorsogon</span>
           <span>Official request letters &amp; fees are settled at the LGU Office.</span>
         </footer>
       </div>

@@ -100,7 +100,7 @@ export function renderPortalShellLayout(
         <div>
           <div class="sidebar-brand">
             <div class="sidebar-portal-kicker">${escapeHtml(config.portalName)}</div>
-            <div class="sidebar-brand-title">Bulan Multi-Purpose Hall</div>
+            <div class="sidebar-brand-title">LGUconnect</div>
           </div>
 
           <nav class="sidebar-nav">
@@ -147,7 +147,7 @@ export function renderPortalShellLayout(
         <main id="page-viewport" class="page-container page-enter" tabindex="-1"></main>
 
         <footer class="portal-footer">
-          <span>Bulan Community Multi-Purpose Hall · Municipality of Bulan, Sorsogon</span>
+          <span>LGUconnect · Bulan Community Multi-Purpose Hall · Municipality of Bulan, Sorsogon</span>
           <span>Request letters &amp; fees are settled at the LGU Office.</span>
         </footer>
       </div>
