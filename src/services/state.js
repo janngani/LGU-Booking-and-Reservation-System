@@ -11,6 +11,8 @@ const state = {
   currentUserProfile: null,
   needsProfileSetup: false,
   needsEmailVerification: false,
+  authNoticeError: '',
+  authNoticeSuccess: '',
   publicSlotsCache: [],
   privateReservationsCache: [],
   facilitiesCache: { ...DEFAULT_FACILITIES_DATA },

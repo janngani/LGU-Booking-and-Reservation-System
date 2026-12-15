@@ -124,7 +124,12 @@ export function initializeAuthAndStorage() {
   startPublicSlotsListener();
   warmAuthPopupResolver();
   getRedirectResult(auth).catch((err) => {
-    console.warn('Redirect sign-in notice:', err?.code || err?.message || err);
+    const code = err?.code || '';
+    if (code && code !== 'auth/no-auth-event') {
+      setAppState({ authNoticeError: mapAuthError(err) });
+      notifyStateChange();
+    }
+    console.warn('Redirect sign-in notice:', code || err?.message || err);
   });
 
   onAuthStateChanged(auth, async (fbUser) => {
@@ -183,13 +188,22 @@ function mapAuthError(err) {
     return 'Sign-in window was closed before completing login.';
   }
   if (code === 'auth/popup-blocked') {
-    return 'Sign-in popup was blocked by your browser. Please allow popups and try again.';
+    return 'Sign-in popup was blocked by your browser. Please allow popups for this site and try again.';
   }
   if (code === 'auth/unauthorized-domain') {
     return 'This domain is not authorized in Firebase Authentication → Settings → Authorized domains.';
   }
   if (code === 'auth/network-request-failed') {
     return 'Network error while connecting to Google Sign-In. Check your connection and try again.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'Too many verification or sign-in attempts. Please wait a few minutes before trying again.';
+  }
+  if (code === 'auth/account-exists-with-different-credential') {
+    return 'An account already exists with this email using a different sign-in method.';
+  }
+  if (code === 'auth/user-disabled') {
+    return 'This account has been disabled. Please contact the system administrator.';
   }
   if (code === 'auth/operation-not-allowed') {
     return 'Email sign-in is currently unavailable. Please continue with Google above.';
@@ -202,7 +216,7 @@ function mapAuthError(err) {
     return 'Invalid email address or password.';
   }
   if (code === 'auth/email-already-in-use') {
-    return 'An account with this email address is already registered.';
+    return 'An account with this email is already registered. Switch to Sign In to resend the verification email, or use Continue with Google.';
   }
   if (code === 'auth/weak-password') {
     return 'Password does not meet all security requirements.';
@@ -229,6 +243,46 @@ function clearOriginValidationCache() {
   }
 }
 
+async function sendVerificationEmailWithFallback(fbUser) {
+  try {
+    const continueUrl =
+      typeof window !== 'undefined' && /^https?:$/.test(window.location.protocol)
+        ? `${window.location.origin}/#auth`
+        : '';
+    if (continueUrl) {
+      await sendEmailVerification(fbUser, { url: continueUrl });
+      return;
+    }
+  } catch (err) {
+    const code = err?.code || '';
+    if (code !== 'auth/unauthorized-continue-uri' && code !== 'auth/invalid-continue-uri') {
+      throw err;
+    }
+  }
+  await sendEmailVerification(fbUser);
+}
+
+async function tryCompleteStashedProfile(fbUser) {
+  let stashed = null;
+  try {
+    const raw = sessionStorage.getItem(`pending_profile_${fbUser.uid}`);
+    if (raw) stashed = JSON.parse(raw);
+  } catch {
+    stashed = null;
+  }
+
+  if (!stashed) return null;
+  const saved = await saveUserProfile(stashed);
+  if (saved.ok) {
+    try {
+      sessionStorage.removeItem(`pending_profile_${fbUser.uid}`);
+    } catch {
+      // ignore
+    }
+  }
+  return saved;
+}
+
 async function startRedirectSignIn() {
   const result = await Promise.race([
     signInWithRedirect(auth, googleProvider).then(() => 'started'),
@@ -246,16 +300,16 @@ async function startRedirectSignIn() {
 
 export async function loginWithGoogle() {
   interactiveGoogleAuthDepth += 1;
+  setAppState({ authNoticeError: '', authNoticeSuccess: '' });
   try {
     localStorage.removeItem(DEMO_STORAGE_KEYS.SESSION);
   } catch {
     // ignore
   }
-  clearOriginValidationCache();
 
   try {
     if (!isPopupResolverReady()) {
-      const warmupTimeoutMs = isEmbeddedIframe() ? 4500 : 2500;
+      const warmupTimeoutMs = isEmbeddedIframe() ? 4500 : 4000;
       const warmed = await Promise.race([
         warmAuthPopupResolver(),
         new Promise((resolve) => setTimeout(() => resolve('timeout'), warmupTimeoutMs)),
@@ -304,10 +358,16 @@ export async function loginWithGoogle() {
       return { ok: true, user: profile };
     }
 
+    const stashedResult = await tryCompleteStashedProfile(fbUser);
+    if (stashedResult?.ok && stashedResult.user) {
+      return stashedResult;
+    }
+
     setAppState({ currentUserProfile: null, needsProfileSetup: true });
     notifyStateChange();
     return { ok: true, needsProfile: true };
   } catch (err) {
+    clearOriginValidationCache();
     const code = err?.code || '';
     if (
       !isEmbeddedIframe() &&
@@ -435,16 +495,23 @@ export async function registerWithEmailPassword({
     return { ok: false, error: 'An account with this email address is already registered.' };
   }
 
+  interactiveGoogleAuthDepth += 1;
+  setAppState({ authNoticeError: '', authNoticeSuccess: '' });
   try {
     const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
     const fbUser = cred.user;
-    await updateProfile(fbUser, { displayName: clampStr(fullName, 120) });
+    setAppState({ currentFirebaseUser: fbUser, authInitialized: true });
+
+    try {
+      await updateProfile(fbUser, { displayName: clampStr(fullName, 120) });
+    } catch {
+      // Non-fatal if displayName update fails before verification
+    }
 
     if (fbUser.emailVerified) {
       return await saveUserProfile({ fullName, contactNumber, schoolName, role });
     }
 
-    await sendEmailVerification(fbUser);
     try {
       sessionStorage.setItem(
         `pending_profile_${fbUser.uid}`,
@@ -453,9 +520,26 @@ export async function registerWithEmailPassword({
     } catch {
       // Ignore sessionStorage restrictions
     }
-    setAppState({ needsEmailVerification: true });
-    notifyStateChange();
-    return { ok: true, needsVerification: true };
+
+    try {
+      await sendVerificationEmailWithFallback(fbUser);
+      setAppState({
+        needsEmailVerification: true,
+        authNoticeSuccess: `Verification email sent to ${fbUser.email || email.trim()}. Check your Gmail Inbox and Spam / Junk folder, then click Continue.`,
+        authNoticeError: '',
+      });
+      notifyStateChange();
+      return { ok: true, needsVerification: true };
+    } catch (sendErr) {
+      const msg = mapAuthError(sendErr);
+      setAppState({
+        needsEmailVerification: true,
+        authNoticeSuccess: '',
+        authNoticeError: `Account created, but sending the verification email failed: ${msg}`,
+      });
+      notifyStateChange();
+      return { ok: true, needsVerification: true, warning: msg };
+    }
   } catch (err) {
     if (err?.code === 'auth/operation-not-allowed') {
       const digitsOnly = normalizePhoneDigits11(contactNumber);
@@ -505,6 +589,8 @@ export async function registerWithEmailPassword({
     }
 
     return { ok: false, error: mapAuthError(err) };
+  } finally {
+    interactiveGoogleAuthDepth = Math.max(0, interactiveGoogleAuthDepth - 1);
   }
 }
 
@@ -516,31 +602,21 @@ export async function refreshVerificationAndProfile() {
     setAppState({ currentFirebaseUser: fbUser });
 
     if (!fbUser.emailVerified) {
-      return { ok: false, error: 'Email is not verified yet. Please click the link in your email inbox.' };
+      return {
+        ok: false,
+        error:
+          'Email is not verified yet. Open the verification link in your Gmail Inbox or Spam / Junk folder, then click Continue.',
+      };
     }
 
-    setAppState({ needsEmailVerification: false });
+    await fbUser.getIdToken(true);
+    setAppState({ needsEmailVerification: false, authNoticeError: '', authNoticeSuccess: '' });
     const profile = await loadUserProfile(fbUser);
 
     if (!profile) {
-      let stashed = null;
-      try {
-        const raw = sessionStorage.getItem(`pending_profile_${fbUser.uid}`);
-        if (raw) stashed = JSON.parse(raw);
-      } catch {
-        stashed = null;
-      }
-
-      if (stashed) {
-        const saved = await saveUserProfile(stashed);
-        if (saved.ok) {
-          try {
-            sessionStorage.removeItem(`pending_profile_${fbUser.uid}`);
-          } catch {
-            // ignore
-          }
-          return saved;
-        }
+      const stashedResult = await tryCompleteStashedProfile(fbUser);
+      if (stashedResult?.ok && stashedResult.user) {
+        return stashedResult;
       }
 
       setAppState({ needsProfileSetup: true });
@@ -560,7 +636,7 @@ export async function refreshVerificationAndProfile() {
 export async function resendVerificationEmail() {
   if (!auth.currentUser) return { ok: false, error: 'No active sign-in session.' };
   try {
-    await sendEmailVerification(auth.currentUser);
+    await sendVerificationEmailWithFallback(auth.currentUser);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: mapAuthError(err) };

@@ -20,6 +20,7 @@ import {
   resendVerificationEmail,
   saveUserProfile,
 } from '../../services/authService.js';
+import { getAppState, setAppState } from '../../services/state.js';
 import { escapeHtml } from '../../utils/dom.js';
 import {
   evaluatePasswordStrength,
@@ -127,6 +128,9 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
 
   function renderAuthRightPanel() {
     const fbUser = getFirebaseAuthUser();
+    const { authNoticeError, authNoticeSuccess } = getAppState();
+    const displayError = errorMessage || authNoticeError || '';
+    const displaySuccess = successMessage || authNoticeSuccess || '';
 
     if (isPendingEmailVerification() && fbUser) {
       return `
@@ -134,17 +138,20 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
           <div>
             <h2 style="font-size:21px; margin-bottom:6px;">Verify Your Email</h2>
             <p style="font-size:14px; color:var(--text-secondary);">
-              Open the verification link sent to <strong>${escapeHtml(fbUser.email || '')}</strong>, then continue.
+              Open the verification link sent to <strong>${escapeHtml(fbUser.email || '')}</strong>, then click Continue.
+            </p>
+            <p style="font-size:12.5px; color:var(--text-muted); margin-top:6px;">
+              Not in your Gmail Inbox? Check your <strong>Spam</strong> or <strong>Junk</strong> folder (sender: <code>noreply@lgu-booking-system.firebaseapp.com</code>), or verify instantly with Google below.
             </p>
           </div>
           ${
-            errorMessage
-              ? `<div class="alert alert--error" role="alert"><div class="alert-title">Verification Required</div><div>${escapeHtml(errorMessage)}</div></div>`
+            displayError
+              ? `<div class="alert alert--error" role="alert"><div class="alert-title">Verification Required</div><div>${escapeHtml(displayError)}</div></div>`
               : ''
           }
           ${
-            successMessage
-              ? `<div class="alert alert--success" role="status"><div class="alert-title">Email Sent</div><div>${escapeHtml(successMessage)}</div></div>`
+            displaySuccess
+              ? `<div class="alert alert--success" role="status"><div class="alert-title">Email Sent</div><div>${escapeHtml(displaySuccess)}</div></div>`
               : ''
           }
           <div style="display:flex; flex-direction:column; gap:10px;">
@@ -153,6 +160,16 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
             </button>
             <button type="button" id="btn-resend-verify" class="btn btn-outline" ${isBusy ? 'disabled' : ''}>
               Resend Email
+            </button>
+            <button
+              type="button"
+              id="btn-verify-google"
+              class="btn btn-outline"
+              style="gap:10px; background:#fff; border-color:var(--border-strong); color:var(--text-primary);"
+              ${isBusy ? 'disabled' : ''}
+            >
+              ${GOOGLE_ICON_SVG}
+              <span>${isBusy ? 'Connecting...' : 'Verify Instantly with Google'}</span>
             </button>
             <button type="button" id="btn-auth-signout" class="btn btn-outline">
               Switch Account
@@ -289,13 +306,13 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       </div>
 
       ${
-        errorMessage
-          ? `<div class="alert alert--error" role="alert"><div class="alert-title">Sign-In Notice</div><div>${escapeHtml(errorMessage)}</div></div>`
+        displayError
+          ? `<div class="alert alert--error" role="alert"><div class="alert-title">Sign-In Notice</div><div>${escapeHtml(displayError)}</div></div>`
           : ''
       }
       ${
-        successMessage
-          ? `<div class="alert alert--success" role="status"><div class="alert-title">Updated</div><div>${escapeHtml(successMessage)}</div></div>`
+        displaySuccess
+          ? `<div class="alert alert--success" role="status"><div class="alert-title">Updated</div><div>${escapeHtml(displaySuccess)}</div></div>`
           : ''
       }
 
@@ -766,6 +783,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       errorMessage = '';
       successMessage = '';
       fieldErrors = {};
+      setAppState({ authNoticeError: '', authNoticeSuccess: '' });
       render();
     });
 
@@ -774,6 +792,7 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       errorMessage = '';
       successMessage = '';
       fieldErrors = {};
+      setAppState({ authNoticeError: '', authNoticeSuccess: '' });
       render();
     });
 
@@ -805,12 +824,14 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       errorMessage = '';
       successMessage = '';
       fieldErrors = {};
+      setAppState({ authNoticeError: '', authNoticeSuccess: '' });
       render();
     });
 
     container.querySelector('#btn-check-verified')?.addEventListener('click', async () => {
       isBusy = true;
       errorMessage = '';
+      setAppState({ authNoticeError: '', authNoticeSuccess: '' });
       render();
       const res = await refreshVerificationAndProfile();
       isBusy = false;
@@ -829,23 +850,28 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
 
     container.querySelector('#btn-resend-verify')?.addEventListener('click', async () => {
       isBusy = true;
+      errorMessage = '';
+      successMessage = '';
+      setAppState({ authNoticeError: '', authNoticeSuccess: '' });
       render();
       const res = await resendVerificationEmail();
       isBusy = false;
       if (res.ok) {
-        successMessage = 'Verification email sent.';
+        successMessage =
+          'Verification email re-sent. Please check your Gmail Inbox and Spam / Junk folder.';
       } else {
         errorMessage = res.error;
       }
       render();
     });
 
-    container.querySelector('#btn-google-signin')?.addEventListener('click', async (e) => {
+    const handleGoogleClick = async (e) => {
       if (isBusy) return;
       isBusy = true;
       errorMessage = '';
       successMessage = '';
       fieldErrors = {};
+      setAppState({ authNoticeError: '', authNoticeSuccess: '' });
 
       const googleBtn = e.currentTarget;
       googleBtn.disabled = true;
@@ -878,7 +904,10 @@ export function renderAuthPage(container, { onLoginSuccess, navigate, showToast 
       } else {
         render();
       }
-    });
+    };
+
+    container.querySelector('#btn-google-signin')?.addEventListener('click', handleGoogleClick);
+    container.querySelector('#btn-verify-google')?.addEventListener('click', handleGoogleClick);
 
     container.querySelectorAll('.js-toggle-password').forEach((btn) => {
       btn.addEventListener('click', () => {
